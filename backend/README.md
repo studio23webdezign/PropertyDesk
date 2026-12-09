@@ -46,7 +46,7 @@ The source-registration endpoint requires:
 
 The request body contains a stable `source_id`, display name, category, HTTPS `base_url`, access mode, exact `allowed_domains`, optional terms and attribution text, and a minimum request interval. The base URL hostname must be included in the allow-list. Wildcards, embedded URL credentials, non-HTTPS URLs and non-standard ports are rejected.
 
-Successful registration creates a `planned` catalogue record. It does not register a connector in the runtime registry, trigger a retrieval, grant reuse rights, or mark the source verified. Provider terms, access conditions and reuse permissions still require human review before activation. Keep the admin token server-side and rotate it if exposed.
+Successful registration creates a `planned` catalogue record. The connector runner refuses to retrieve from `planned`, `degraded` or `disabled` sources; only `preview` and `active` catalogue statuses are runnable. Registration does not register a connector in the runtime registry, trigger a retrieval, grant reuse rights, or mark the source verified. A separate human approval step must move a source to `preview` or `active` after provider terms, access conditions and reuse permissions are reviewed. The admin token must be at least 32 characters, stay server-side, and be rotated if exposed.
 
 Resource search accepts `q`, `category`, `limit` (1–100) and `offset`. The backend sanitises search text before passing it to PostgREST.
 
