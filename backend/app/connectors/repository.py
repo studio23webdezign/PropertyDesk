@@ -134,8 +134,8 @@ class SupabaseConnectorRepository:
                 **payload,
                 "source_id": source_id,
                 "external_id": resource.external_id,
-                # New resources begin as previews. Existing verification is never overwritten.
-                "verification_status": "preview",
+                # The database default marks new rows as preview. Omitting this field
+                # prevents a conflict update from downgrading an existing verified row.
             }
             rows = self._request(
                 "POST",
