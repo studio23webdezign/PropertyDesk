@@ -7,8 +7,9 @@ from app.connectors.registry import ConnectorRegistry
 
 
 class ConnectorRepository(Protocol):
+    def source_exists(self, source_id: str) -> bool: ...
     def start_run(self, source_id: str) -> str: ...
-    def upsert_resource(self, source_id: str, resource: ConnectorResource) -> tuple[str, bool]: ...
+    def upsert_resource(self, source_id: str, resource: ConnectorResource) -> tuple[str, str]: ...
     def record_version(self, resource_id: str, run_id: str, resource: ConnectorResource) -> bool: ...
     def finish_run(
         self,
@@ -52,6 +53,11 @@ class ConnectorRunner:
 
     def run(self, source_id: str) -> ConnectorRunResult:
         connector = self.registry.get(source_id)
+        if not self.repository.source_exists(source_id):
+            raise ConnectorRunFailed(
+                "Connector source is not registered in the PropertyDesk source catalogue."
+            )
+
         run_id = self.repository.start_run(source_id)
         seen = created = updated = skipped = versions = 0
 
@@ -66,11 +72,19 @@ class ConnectorRunner:
                     continue
                 processed_ids.add(resource.external_id)
                 self.http_client.validate_url(resource.source_url)
-                resource_id, was_created = self.repository.upsert_resource(source_id, resource)
-                if was_created:
+
+                resource_id, persistence_state = self.repository.upsert_resource(
+                    source_id, resource
+                )
+                if persistence_state == "created":
                     created += 1
-                else:
+                elif persistence_state == "updated":
                     updated += 1
+                elif persistence_state == "unchanged":
+                    skipped += 1
+                else:
+                    raise RuntimeError("Repository returned an invalid persistence state.")
+
                 if resource.content_hash and self.repository.record_version(
                     resource_id, run_id, resource
                 ):
