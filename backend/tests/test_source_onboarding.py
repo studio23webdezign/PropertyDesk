@@ -134,3 +134,14 @@ def test_source_contract_rejects_ip_literal_allow_list():
 
     with pytest.raises(ValueError, match="IP addresses"):
         SourceRegistrationRequest.model_validate(invalid)
+
+
+def test_source_registration_rejects_weak_configured_admin_token(monkeypatch):
+    monkeypatch.setenv("PROPERTYDESK_ADMIN_TOKEN", "too-short")
+    response = client.post(
+        "/api/v1/admin/sources",
+        json=payload(),
+        headers={"Authorization": "Bearer too-short"},
+    )
+
+    assert response.status_code == 503
