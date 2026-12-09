@@ -1,0 +1,93 @@
+import os
+import re
+from typing import Any
+
+import httpx
+
+
+class DatabaseUnavailable(RuntimeError):
+    """Raised when the server-side database cannot be reached or configured."""
+
+
+def _configuration() -> tuple[str, str]:
+    url = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+    key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+
+    if not url or not key:
+        raise DatabaseUnavailable("Database is not configured on this server.")
+    if not url.startswith("https://"):
+        raise DatabaseUnavailable("Database URL must use HTTPS.")
+
+    return url, key
+
+
+def _get_rows(table: str, params: dict[str, str]) -> tuple[list[dict[str, Any]], str | None]:
+    url, key = _configuration()
+    try:
+        response = httpx.get(
+            f"{url}/rest/v1/{table}",
+            params=params,
+            headers={
+                "apikey": key,
+                "Authorization": f"Bearer {key}",
+                "Accept": "application/json",
+                "Prefer": "count=exact",
+            },
+            timeout=12.0,
+        )
+        response.raise_for_status()
+        payload = response.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        raise DatabaseUnavailable("Database request failed.") from exc
+
+    if not isinstance(payload, list):
+        raise DatabaseUnavailable("Database returned an unexpected response.")
+    return payload, response.headers.get("content-range")
+
+
+def list_sources() -> list[dict[str, Any]]:
+    rows, _ = _get_rows(
+        "pd_sources",
+        {
+            "select": "source_id,name,category,access_mode,status,last_checked_at,last_verified_at",
+            "order": "name.asc",
+        },
+    )
+    return rows
+
+
+def search_resources(
+    query: str | None,
+    category: str | None,
+    limit: int,
+    offset: int,
+) -> tuple[list[dict[str, Any]], int]:
+    params = {
+        "select": (
+            "id,source_id,title,description,category,resource_type,source_url,"
+            "access_classification,access_notes,reuse_permission,download_permitted,"
+            "verification_status,retrieved_at,last_verified_at"
+        ),
+        "order": "title.asc",
+        "limit": str(limit),
+        "offset": str(offset),
+    }
+
+    if category:
+        params["category"] = f"eq.{category}"
+
+    if query:
+        # Restrict the full-text query to plain words; do not pass PostgREST operators.
+        clean_query = re.sub(r"[^a-zA-Z0-9\\s-]", " ", query)
+        clean_query = " ".join(clean_query.split())[:120]
+        if clean_query:
+            params["search_vector"] = f"plfts.{clean_query}"
+
+    rows, content_range = _get_rows("pd_resources", params)
+    total = len(rows)
+    if content_range and "/" in content_range:
+        try:
+            total = int(content_range.rsplit("/", 1)[1])
+        except ValueError:
+            pass
+    return rows, total
