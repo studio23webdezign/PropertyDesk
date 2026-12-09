@@ -33,3 +33,18 @@ Poppins is the intended bundled typeface. Use 700 for screen titles, 600 for sec
 
 ## Product states
 Only show Live when a feature is implemented and tested. Preview, Coming soon and Unavailable must be explicit. Never invent resource counts, verification dates or live connection states.
+
+
+## Resource document access model
+
+Every catalogue entry can carry separate destinations:
+- `directDocumentUrl`: a specific PDF, spreadsheet or other document, when an exact public URL is known.
+- `downloadUrl`: a direct download destination, only when downloading and reuse are permitted by the source.
+- `infoUrl`: the specific official information page or service portal.
+- `sourceUrl`: the authority/source landing page retained for provenance and fallback.
+- `documentFormat`: PDF, XLSX, CSV, WEB PORTAL, etc.
+- `downloadPermitted`: defaults to false. Enable only after checking the source's terms and the document's reuse rights.
+
+The resource detail view must show separate actions: Open document, Download document (only when permitted and a URL exists), and Open official information. If only an official portal is available, show that portal; do not label it as a direct document download. Never mirror or redistribute a public record just because it can be viewed online.
+
+Existing Room v1 installs are migrated to v2 without deleting saved resource records. New link fields are nullable and download permission defaults to false.
