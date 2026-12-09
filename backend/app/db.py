@@ -78,7 +78,7 @@ def search_resources(
 
     if query:
         # Restrict the full-text query to plain words; do not pass PostgREST operators.
-        clean_query = re.sub(r"[^a-zA-Z0-9\\s-]", " ", query)
+        clean_query = re.sub(r"[^a-zA-Z0-9\s-]", " ", query)
         clean_query = " ".join(clean_query.split())[:120]
         if clean_query:
             params["search_vector"] = f"plfts.{clean_query}"
