@@ -1,13 +1,17 @@
-from fastapi import FastAPI, HTTPException, Query
+import os
+import secrets
+
+from fastapi import FastAPI, Header, HTTPException, Query
 
 from app import db
 from app.connectors.registry import ConnectorRegistry
-from app.db import DatabaseUnavailable
+from app.db import DatabaseConflict, DatabaseUnavailable
 from app.schemas import (
     HealthResponse,
     ResourceListResponse,
     ResourceSummary,
     SourceListResponse,
+    SourceRegistrationRequest,
     SourceSummary,
 )
 
@@ -25,6 +29,19 @@ app = FastAPI(
     redoc_url="/redoc",
 )
 
+
+def _require_admin_token(authorization: str | None) -> None:
+    configured_token = os.getenv("PROPERTYDESK_ADMIN_TOKEN", "").strip()
+    if not configured_token:
+        raise HTTPException(
+            status_code=503,
+            detail="Source administration is not configured.",
+        )
+    supplied_token = ""
+    if authorization and authorization.startswith("Bearer "):
+        supplied_token = authorization[7:].strip()
+    if not supplied_token or not secrets.compare_digest(supplied_token, configured_token):
+        raise HTTPException(status_code=401, detail="Invalid administrator credentials.")
 
 
 @app.get("/api/v1/health", response_model=HealthResponse, tags=["system"])
@@ -47,6 +64,24 @@ def list_sources() -> SourceListResponse:
         )
     items = [SourceSummary.model_validate(row) for row in rows]
     return SourceListResponse(items=items, count=len(items))
+
+
+@app.post("/api/v1/admin/sources", response_model=SourceSummary, status_code=201, tags=["admin"])
+def register_source(
+    source: SourceRegistrationRequest,
+    authorization: str | None = Header(default=None),
+) -> SourceSummary:
+    _require_admin_token(authorization)
+    try:
+        row = db.create_source(source.model_dump())
+    except DatabaseConflict:
+        raise HTTPException(status_code=409, detail="A source with this identifier already exists.")
+    except DatabaseUnavailable:
+        raise HTTPException(
+            status_code=503,
+            detail="PropertyDesk data service is temporarily unavailable.",
+        )
+    return SourceSummary.model_validate(row)
 
 
 @app.get("/api/v1/resources", response_model=ResourceListResponse, tags=["resources"])
