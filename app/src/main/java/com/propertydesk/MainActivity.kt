@@ -846,7 +846,7 @@ private fun ToolsScreen() {
                         CalculatorInput("Loan amount (R)", amount) { amount = it }
                         CalculatorInput("Annual interest rate (%)", rate) { rate = it }
                         CalculatorInput("Loan term (years, 1–50)", years) { years = it }
-                        if (rate.toDoubleOrNull() == null || rate.toDoubleOrNull() !in 0.0..100.0 || yearsValue == 0) {
+                        if (annualRateValue == null || yearsValue == 0) {
                             Text("Enter an interest rate from 0–100% and a loan term from 1–50 years.", color = Color(0xFFB77A22), fontSize = 10.sp)
                         }
                         ResultPanel("Estimated monthly repayment", if (months == 0) "Enter a valid loan term" else money(bondPayment))
