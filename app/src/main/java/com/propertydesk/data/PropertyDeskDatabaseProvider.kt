@@ -13,6 +13,6 @@ object PropertyDeskDatabaseProvider {
                 context.applicationContext,
                 PropertyDeskDatabase::class.java,
                 "propertydesk.db"
-            ).build().also { instance = it }
+            ).addMigrations(PropertyDeskDatabase.MIGRATION_1_2).build().also { instance = it }
         }
 }
