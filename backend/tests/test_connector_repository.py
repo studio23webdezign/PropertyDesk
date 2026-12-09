@@ -86,7 +86,8 @@ def test_unchanged_resource_is_not_counted_as_updated_and_keeps_verification(mon
 
     assert resource_id == "resource-1"
     assert state == "unchanged"
-    assert patches == [{"retrieved_at": patches[0]["retrieved_at"]}]
+    assert len(patches) == 1
+    assert set(patches[0]) == {"retrieved_at"}
     assert "verification_status" not in patches[0]
 
 
@@ -111,6 +112,8 @@ def test_document_resources_create_document_metadata_record(monkeypatch):
         if method == "GET" and url.endswith("/pd_resources"):
             return response(method, url, [existing])
         if method == "GET" and url.endswith("/pd_documents"):
+            assert kwargs["params"]["resource_id"] == "eq.resource-1"
+            assert kwargs["params"]["document_url"] == f"eq.{resource.source_url}"
             return response(method, url, [])
         if method == "PATCH":
             return response(method, url, status=204)
@@ -128,3 +131,42 @@ def test_document_resources_create_document_metadata_record(monkeypatch):
     assert document_inserts[0]["resource_id"] == "resource-1"
     assert document_inserts[0]["document_url"] == resource.source_url
     assert document_inserts[0]["download_permitted"] is False
+
+
+def test_document_metadata_updates_matching_url_without_touching_sibling_documents(monkeypatch):
+    resource = make_resource(resource_type="document")
+    existing_resource = {
+        "id": "resource-1",
+        "title": resource.title,
+        "description": resource.description,
+        "category": resource.category,
+        "resource_type": resource.resource_type,
+        "source_url": resource.source_url,
+        "access_classification": resource.access_classification,
+        "access_notes": resource.access_notes,
+        "reuse_permission": resource.reuse_permission,
+        "download_permitted": resource.download_permitted,
+        "metadata": resource.metadata,
+    }
+    patches = []
+
+    def handler(method, url, **kwargs):
+        if method == "GET" and url.endswith("/pd_resources"):
+            return response(method, url, [existing_resource])
+        if method == "GET" and url.endswith("/pd_documents"):
+            assert kwargs["params"]["document_url"] == f"eq.{resource.source_url}"
+            return response(method, url, [{"id": "document-matching-url"}])
+        if method == "PATCH":
+            patches.append((kwargs["params"], kwargs["json"]))
+            return response(method, url, status=204)
+        raise AssertionError(f"Unexpected request: {method} {url}")
+
+    configure_repository(monkeypatch, handler)
+    resource_id, state = SupabaseConnectorRepository().upsert_resource("example", resource)
+
+    assert resource_id == "resource-1"
+    assert state == "unchanged"
+    assert len(patches) == 2
+    document_patch = next(patch for patch in patches if patch[0].get("id"))
+    assert document_patch[0]["id"] == "eq.document-matching-url"
+    assert document_patch[1]["document_url"] == resource.source_url
