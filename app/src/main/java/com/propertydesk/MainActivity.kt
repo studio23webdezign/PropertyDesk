@@ -394,7 +394,7 @@ private fun ToolsScreen() {
                         CalculatorInput("Selling costs / bond settlement (R)", monthlyRent) { monthlyRent = it }
                         CalculatorInput("Commission rate (%)", commission) { commission = it }
                         val costs = (monthlyRent.toDoubleOrNull() ?: 0.0) + commissionTotal
-                        ResultPanel("Estimated proceeds before other costs", money((price - costs).coerceAtLeast(-costs)))
+                        ResultPanel("Estimated proceeds before other costs", money(price - costs))
                         Text("Commission VAT setting above applies here. Excludes any tax, cancellation fees and other settlement adjustments.",
                             color = Muted, fontSize = 10.sp)
                     }
