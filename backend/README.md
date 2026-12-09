@@ -1,6 +1,6 @@
 # PropertyDesk API
 
-The unified backend for the PropertyDesk Android application. Independent source connectors will retrieve permitted information from official providers, normalise it, retain provenance and access conditions, and expose it through stable API contracts.
+The unified backend for the PropertyDesk Android application. Independent source connectors retrieve permitted information from official providers, normalise it, retain provenance and access conditions, and expose it through stable API contracts.
 
 ## Sprint 6 foundation
 
@@ -22,10 +22,11 @@ source .venv/bin/activate
 python -m pip install -e ".[dev]"
 export SUPABASE_URL="https://YOUR_PROJECT_REF.supabase.co"
 export SUPABASE_SERVICE_ROLE_KEY="YOUR_SERVER_ONLY_SERVICE_ROLE_KEY"
+export PROPERTYDESK_ADMIN_TOKEN="A_LONG_RANDOM_ADMIN_TOKEN"
 uvicorn app.main:app --reload
 ```
 
-Never commit real credentials. Configure the same variables as encrypted environment variables in the backend hosting service. Do not put the service-role key in the Android application.
+Never commit real credentials. Configure these as encrypted environment variables in the backend hosting service. Do not put the service-role key or administrator token in the Android application.
 
 OpenAPI documentation is available at `/docs`.
 
@@ -33,8 +34,19 @@ OpenAPI documentation is available at `/docs`.
 
 - `GET /api/v1/health` — liveness check; does not require the database.
 - `GET /api/v1/sources` — persisted source records.
+- `POST /api/v1/admin/sources` — administrator-only source metadata registration.
 - `GET /api/v1/resources?q=sectional%20titles` — full-text resource search.
 - `GET /api/v1/resources?category=Legislation&limit=20&offset=0` — category filter and pagination.
+
+### Source onboarding
+
+The source-registration endpoint requires:
+
+`Authorization: Bearer YOUR_PROPERTYDESK_ADMIN_TOKEN`
+
+The request body contains a stable `source_id`, display name, category, HTTPS `base_url`, access mode, exact `allowed_domains`, optional terms and attribution text, and a minimum request interval. The base URL hostname must be included in the allow-list. Wildcards, embedded URL credentials, non-HTTPS URLs and non-standard ports are rejected.
+
+Successful registration creates a `planned` catalogue record. It does not register a connector in the runtime registry, trigger a retrieval, grant reuse rights, or mark the source verified. Provider terms, access conditions and reuse permissions still require human review before activation. Keep the admin token server-side and rotate it if exposed.
 
 Resource search accepts `q`, `category`, `limit` (1–100) and `offset`. The backend sanitises search text before passing it to PostgREST.
 
@@ -58,6 +70,6 @@ Every resource should retain its original source URL, access classification, reu
 
 1. Add connector implementations and source-specific tests.
 2. Add integration tests against a controlled database test fixture.
-3. Configure Render environment variables and deploy the API.
+3. Configure the administrator token in Render (only when deployment is approved).
 4. Verify the deployed health endpoint and database-backed routes.
 5. Implement the first official source connector after access and reuse review.
