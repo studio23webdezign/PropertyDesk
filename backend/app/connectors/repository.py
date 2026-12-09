@@ -46,13 +46,15 @@ class SupabaseConnectorRepository:
         except (httpx.HTTPError, ValueError) as exc:
             raise db.DatabaseUnavailable("Connector persistence request failed.") from exc
 
-    def source_exists(self, source_id: str) -> bool:
+    def source_is_runnable(self, source_id: str) -> bool:
         rows = self._request(
             "GET",
             "pd_sources",
-            params={"select": "source_id", "source_id": f"eq.{source_id}", "limit": "1"},
+            params={"select": "status", "source_id": f"eq.{source_id}", "limit": "1"},
         )
-        return isinstance(rows, list) and bool(rows)
+        if not isinstance(rows, list) or not rows:
+            return False
+        return rows[0].get("status") in {"preview", "active"}
 
     def start_run(self, source_id: str) -> str:
         rows = self._request(
