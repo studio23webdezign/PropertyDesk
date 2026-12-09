@@ -38,6 +38,8 @@ def _get_rows(table: str, params: dict[str, str]) -> tuple[list[dict[str, Any]],
                 "Prefer": "count=exact",
             },
             timeout=12.0,
+            follow_redirects=False,
+            trust_env=False,
         )
         response.raise_for_status()
         payload = response.json()
