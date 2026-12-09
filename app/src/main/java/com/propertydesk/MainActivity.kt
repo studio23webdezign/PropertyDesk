@@ -75,6 +75,11 @@ private fun PropertyDeskApp() {
                 category = resource.category,
                 description = resource.description,
                 sourceUrl = resource.sourceUrl,
+                directDocumentUrl = resource.directDocumentUrl,
+                downloadUrl = resource.downloadUrl,
+                infoUrl = resource.infoUrl,
+                documentFormat = resource.documentFormat,
+                downloadPermitted = resource.downloadPermitted,
                 accessType = resource.accessType,
                 coverage = resource.coverage,
                 verificationStatus = resource.verificationStatus,
@@ -86,7 +91,7 @@ private fun PropertyDeskApp() {
     val catalogue by database.resourceDao().observeAll().collectAsState(initial = emptyList())
     val directoryResources = remember(catalogue) {
         if (catalogue.isEmpty()) resources else catalogue.map { entry ->
-            Resource(entry.title, entry.organisation, entry.category, entry.description, entry.sourceUrl, entry.accessType, entry.coverage, entry.verificationStatus, entry.lastVerifiedAt, entry.caveat)
+            Resource(entry.title, entry.organisation, entry.category, entry.description, entry.sourceUrl, entry.accessType, entry.coverage, entry.verificationStatus, entry.lastVerifiedAt, entry.caveat, entry.directDocumentUrl, entry.downloadUrl, entry.infoUrl, entry.documentFormat, entry.downloadPermitted)
         }
     }
     val scope = rememberCoroutineScope()
@@ -208,7 +213,12 @@ private data class Resource(
     val coverage: String = "SOUTH_AFRICA",
     val verificationStatus: String = "PREVIEW",
     val lastVerifiedAt: String? = null,
-    val caveat: String? = null
+    val caveat: String? = null,
+    val directDocumentUrl: String? = null,
+    val downloadUrl: String? = null,
+    val infoUrl: String? = null,
+    val documentFormat: String? = null,
+    val downloadPermitted: Boolean = false
 )
 
 private val resources = listOf(
@@ -273,6 +283,40 @@ private val resources = listOf(
         "Use the original Government Gazette as the authoritative record. Check publication date and amendments before relying on a notice."
     ),
     Resource(
+        "eThekwini General Valuation Roll 2026",
+        "eThekwini Municipality",
+        "Municipal information",
+        "Official municipal entry point for the General Valuation Roll 2026, supplementary rolls and objection guidance.",
+        "https://dag.durban.gov.za/page/valuation-roll",
+        "FREE PUBLIC INSPECTION; PORTAL TERMS APPLY",
+        "ETHEKWINI MUNICIPALITY",
+        "PREVIEW",
+        null,
+        "The municipality links to its dedicated 2026 valuation portal. The roll is for public inspection; check the portal's terms before copying or reusing records.",
+        null,
+        null,
+        "https://valuation2026.durban.gov.za/",
+        "WEB PORTAL",
+        false
+    ),
+    Resource(
+        "KwaDukuza General Valuation Roll 2026",
+        "KwaDukuza Local Municipality",
+        "Municipal information",
+        "Official public valuation portal for the General Valuation Roll 2026. Search access is provided through the municipality's valuation service.",
+        "https://publicportal.evaluations.co.za/KDMeServices/",
+        "ONLINE VIEWING; REGISTRATION FOR OBJECTIONS; REUSE RESTRICTED",
+        "KWADUKUZA MUNICIPALITY",
+        "PREVIEW",
+        null,
+        "The portal says property searches can be made without registering, but registration is required to lodge an objection. Its terms prohibit copying, redistribution or commercial reuse without council consent. PropertyDesk links out and does not reproduce the roll.",
+        null,
+        null,
+        "https://publicportal.evaluations.co.za/KDMeServices/",
+        "WEB PORTAL",
+        false
+    ),
+    Resource(
         "Electronic Deeds Registration System (eDRS)",
         "Department of Land Reform and Rural Development",
         "National records",
@@ -334,6 +378,8 @@ private fun ResourceCard(resource: Resource, isSaved: Boolean, onSave: () -> Uni
                     MetadataRow("Coverage", resource.coverage.replace("_", " "))
                     MetadataRow("Last verified", resource.lastVerifiedAt ?: "Not yet verified")
                     MetadataRow("Official source", resource.sourceUrl ?: "Not supplied")
+                    MetadataRow("Document format", resource.documentFormat ?: "Not specified")
+                    MetadataRow("Download permitted", if (resource.downloadPermitted && !resource.downloadUrl.isNullOrBlank()) "Yes" else "No / not confirmed")
                     if (!resource.caveat.isNullOrBlank()) {
                         Spacer(Modifier.height(10.dp))
                         Text("IMPORTANT NOTE", color = Navy, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -343,9 +389,16 @@ private fun ResourceCard(resource: Resource, isSaved: Boolean, onSave: () -> Uni
                 }
             },
             confirmButton = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (!resource.sourceUrl.isNullOrBlank()) {
-                        TextButton(onClick = { uriHandler.openUri(resource.sourceUrl) }) { Text("Open source") }
+                Column(horizontalAlignment = Alignment.End) {
+                    if (!resource.directDocumentUrl.isNullOrBlank()) {
+                        TextButton(onClick = { uriHandler.openUri(resource.directDocumentUrl) }) { Text("Open document") }
+                    }
+                    if (resource.downloadPermitted && !resource.downloadUrl.isNullOrBlank()) {
+                        TextButton(onClick = { uriHandler.openUri(resource.downloadUrl) }) { Text("Download document") }
+                    }
+                    val informationLink = resource.infoUrl ?: resource.sourceUrl
+                    if (!informationLink.isNullOrBlank()) {
+                        TextButton(onClick = { uriHandler.openUri(informationLink) }) { Text("Open official information") }
                     }
                     TextButton(onClick = { showDetails = false }) { Text("Close") }
                 }
