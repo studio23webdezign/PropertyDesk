@@ -218,47 +218,59 @@ private val resources = listOf(
         "National records",
         "Official guidance on requesting registered property information and copies of deeds.",
         "https://www.gov.za/services/services-residents/place-live/get-deeds-registry-information",
-        "PUBLIC RECORDS; FEES MAY APPLY",
+        "PUBLIC REGISTER; OFFICIAL SEARCH/COPY FEES MAY APPLY",
         "SOUTH AFRICA",
         "PREVIEW",
         "2026-12-09",
-        "A record search or document copy may require a request to a deeds office and prescribed fees. This is not an unrestricted free owner-search database."
-    ),
-    Resource(
-        "DeedsWeb subscription",
-        "Office of the Chief Registrar of Deeds",
-        "National records",
-        "Government information about subscriber access to registered deeds data and scanned documents.",
-        "https://www.gov.za/services/services-residents/place-live/subscribe-deedsweb",
-        "PAID SUBSCRIPTION",
-        "SOUTH AFRICA",
-        "PREVIEW",
-        "2026-12-09",
-        "The government page states that registration and prescribed fees apply, including per-transaction charges."
+        "PropertyDesk does not sell or provide owner searches. The Deeds Office charges prescribed fees for official searches and copies. Use this link to understand the official process."
     ),
     Resource(
         "Chief Surveyor-General portal",
         "Department of Land Reform and Rural Development",
         "Cadastral & survey",
-        "Official portal for cadastral survey information, scanned images and spatial cadastral data.",
+        "Official portal for cadastral parcel information, survey diagrams and spatial cadastral data.",
         "https://csg.dlrrd.gov.za/",
-        "PUBLIC PORTAL; SOME REQUESTS MAY REQUIRE CONTACT",
+        "PUBLIC VIEWER; SOME DATA ORDERS MAY COST",
         "SOUTH AFRICA",
         "PREVIEW",
         "2026-12-09",
-        "The portal directs users to provincial Surveyor-General offices for data requests or missing scanned-image results. Confirm authoritative boundaries with a professional land surveyor."
+        "Use the public viewer for available information. Certain data extracts, copies or assistance may carry fees. Confirm authoritative boundaries with a professional land surveyor."
     ),
     Resource(
         "Municipal valuation rolls",
-        "Office of the Valuer-General",
+        "Office of the Valuer-General and municipalities",
         "Municipal information",
-        "Official directory of municipal valuation-roll links for participating municipalities.",
+        "Find published municipal valuation rolls and supplementary valuation information.",
         "https://ovg.org.za/municipal-valuation-rolls/",
-        "PUBLIC LINKS; MUNICIPALITY-SPECIFIC",
+        "PUBLIC MUNICIPAL PUBLICATIONS",
         "PARTICIPATING MUNICIPALITIES",
         "PREVIEW",
         "2026-12-09",
-        "The Office of the Valuer-General warns that some rolls may contain omissions or outdated information. Check the relevant municipality for current records."
+        "Rolls are published and maintained by individual municipalities. Coverage, file formats and update dates differ; confirm the current roll with the municipality."
+    ),
+    Resource(
+        "Municipal Money",
+        "National Treasury",
+        "Municipal & area research",
+        "Free public information about municipal budgets, spending, revenue and financial performance. Useful for researching the municipal context of an area.",
+        "https://municipalmoney.gov.za/",
+        "FREE PUBLIC DATA; COMMERCIAL REUSE SUBJECT TO TERMS",
+        "SOUTH AFRICA",
+        "PREVIEW",
+        "2026-12-09",
+        "This is municipal finance information, not a property valuation, deeds search or guarantee of municipal service quality. Attribute the source and do not imply National Treasury endorses PropertyDesk."
+    ),
+    Resource(
+        "Open Gazettes South Africa",
+        "Open Data Durban",
+        "Legislation & public notices",
+        "Search and browse a freely available collection of national and provincial Government Gazettes for public notices and regulatory research.",
+        "https://opendataza.gitbook.io/opendataza/",
+        "FREE PUBLIC ACCESS",
+        "SOUTH AFRICA",
+        "PREVIEW",
+        "2026-12-09",
+        "Use the original Government Gazette as the authoritative record. Check publication date and amendments before relying on a notice."
     ),
     Resource(
         "Electronic Deeds Registration System (eDRS)",
@@ -266,11 +278,11 @@ private val resources = listOf(
         "National records",
         "Government e-services portal for electronic deeds registration information and services.",
         "https://eservices.gov.za/edrs",
-        "LIMITED PUBLIC ACCESS",
+        "LIMITED PUBLIC ACCESS; AVAILABILITY TO CONFIRM",
         "SOUTH AFRICA",
         "PREVIEW",
         "2026-12-09",
-        "The government announcement dated 1 April 2025 described public portal access as limited and the electronic registration process as being in pilot. Availability and scope may have changed; check the portal."
+        "Public access and service scope may be limited or subject to change. Check the official portal; this is not a promise of free access to registered deeds data."
     )
 )
 
@@ -359,7 +371,7 @@ private fun HomeScreen(search: String, onSearch: (String) -> Unit, saved: Set<St
                 Text("Property research,", color = MainText, fontSize = 27.sp, fontWeight = FontWeight.Bold)
                 Text("organised.", color = Navy, fontSize = 27.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(7.dp))
-                Text("Your reference point for public property information.", color = Muted, fontSize = 13.sp)
+                Text("Free public property resources and practical offline tools.", color = Muted, fontSize = 13.sp)
             }
             Spacer(Modifier.height(19.dp))
             SearchField(search, onSearch)
