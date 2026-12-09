@@ -26,13 +26,6 @@ app = FastAPI(
 )
 
 
-@app.exception_handler(DatabaseUnavailable)
-def database_unavailable_handler(_request, _exc: DatabaseUnavailable):
-    raise HTTPException(
-        status_code=503,
-        detail="PropertyDesk data service is temporarily unavailable.",
-    )
-
 
 @app.get("/api/v1/health", response_model=HealthResponse, tags=["system"])
 def health() -> HealthResponse:
