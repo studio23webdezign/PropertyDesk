@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+import re
 from typing import Any
 
 
@@ -31,6 +32,9 @@ class ConnectorResource:
         missing = [name for name, value in required.items() if not value.strip()]
         if missing:
             raise ValueError(f"Connector resource requires: {', '.join(missing)}")
+
+        if self.content_hash is not None and not re.fullmatch(r"[0-9a-fA-F]{64}", self.content_hash):
+            raise ValueError("content_hash must be a 64-character SHA-256 hex digest.")
 
         if self.access_classification not in {
             "free_download",
