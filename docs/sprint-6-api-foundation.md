@@ -17,14 +17,19 @@ Create the backend foundation for a unified PropertyDesk API. The Android app wi
 - Dedicated GitHub Actions backend test workflow.
 - Local setup, endpoint, credential and security documentation.
 
-## Dedicated Supabase project
+## Active deployment and Supabase project
 
-- Name: `PropertyDesk`
-- Project ref: `jlvovgyygnfplgcmtppt`
-- Region: `sa-east-1`
-- Status: `ACTIVE_HEALTHY`
+- Active Supabase project ref: `fpixbbqrsvrhhdniuvwi`.
+- Supabase project URL: `https://fpixbbqrsvrhhdniuvwi.supabase.co`.
+- Render service: `propertydesk-api`.
+- Render URL: `https://propertydesk-api.onrender.com`.
+- Render deployment: `dep-dcct01q9lscs73bjge1g` — status `live`.
+- Deployed commit: `ca363c8792ab0a62097bff24e6c9122f41f70cbd`.
+- Render region: Frankfurt; plan: Free.
 
-The project is separate from existing Supabase projects. No provider source data has been seeded yet.
+No credentials or secret values belong in this repository. The Supabase server key must remain in Render environment variables and must never be exposed to the Android app.
+
+The old Supabase project ref previously documented here is no longer the active PropertyDesk target.
 
 ## Database schema
 
@@ -43,10 +48,10 @@ All seven tables have RLS enabled. Direct table privileges are revoked from `ano
 ## Deliberately not enabled yet
 
 - No live source connector is registered.
-- No production source records are seeded.
+- No production source records have been seeded.
 - No Supabase service-role key is stored in GitHub or the Android application.
 - No restricted deeds/owner information, paid provider APIs or access-control bypasses.
-- No production Render deployment claim.
+- The Render service is deployed, but the public health and database-backed endpoints still require an independent smoke-test confirmation before Sprint 6 is marked fully verified.
 
 ## Architecture and data rules
 
@@ -59,7 +64,7 @@ All seven tables have RLS enabled. Direct table privileges are revoked from `ano
 
 ## Acceptance checks
 
-- [x] API health endpoint responds with service identity and API version.
+- [x] API health route implemented.
 - [x] Source endpoint reads persisted source records.
 - [x] Resource search endpoint supports query, category and pagination.
 - [x] API returns safe 503 responses when database configuration is unavailable.
@@ -67,10 +72,11 @@ All seven tables have RLS enabled. Direct table privileges are revoked from `ano
 - [x] GitHub Actions installs dependencies and passes API/database adapter tests.
 - [x] Supabase schema migrations applied and all seven tables verified.
 - [x] RLS enabled and table/function permissions verified.
-- [ ] Render environment configuration and deployment.
-- [ ] Deployed health endpoint and database-backed routes verified.
-- [ ] First official source connector selected and reviewed for access/reuse conditions.
+- [x] Render service configured and deployment reached `live`.
+- [ ] Public health endpoint smoke-tested.
+- [ ] Database-backed source and resource endpoints smoke-tested against the active Supabase project.
+- [ ] First official source connector implemented and reviewed for access/reuse conditions.
 
 ## Next work
 
-Complete Render deployment configuration without committing secrets, verify the live health endpoint and database-backed endpoints, then select and implement the first official-government connector after reviewing source terms and reuse conditions.
+Complete the public Render endpoint smoke tests, then proceed with Sprint 7 connector framework and the first source integration only after confirming the provider's official endpoint and reuse terms.
