@@ -52,7 +52,7 @@ private val Green = Color(0xFF24845B)
 private val Context.propertyDeskStore by preferencesDataStore(name = "propertydesk_settings")
 private val SavedResourcesKey = stringSetPreferencesKey("saved_resources")
 private val CatalogueSeedVersionKey = intPreferencesKey("catalogue_seed_version")
-private const val CATALOGUE_SEED_VERSION = 3
+private const val CATALOGUE_SEED_VERSION = 4
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -73,6 +73,7 @@ private enum class Destination(val label: String, val icon: ImageVector) {
 private fun PropertyDeskApp() {
     var selected by remember { mutableStateOf(Destination.Home) }
     var search by remember { mutableStateOf("") }
+    var moreSection by remember { mutableStateOf("Overview") }
     val context = LocalContext.current
     val database = remember { PropertyDeskDatabaseProvider.get(context) }
     LaunchedEffect(database) {
@@ -150,7 +151,26 @@ private fun PropertyDeskApp() {
                     Destination.Explore -> ExploreScreen(search, { search = it }, saved, updateSaved, directoryResources, searchResults)
                     Destination.Tools -> ToolsScreen()
                     Destination.Saved -> SavedScreen(saved, updateSaved, directoryResources)
-                    Destination.More -> MoreScreen()
+                    Destination.More -> when (moreSection) {
+                        "Document Centre" -> ResourceLibraryScreen(
+                            title = "Document Centre",
+                            supporting = "Official documents and reference material",
+                            resources = directoryResources.filter { !it.directDocumentUrl.isNullOrBlank() },
+                            saved = saved,
+                            onSaved = updateSaved,
+                            onBack = { moreSection = "Overview" }
+                        )
+                        "Legislation & compliance" -> ResourceLibraryScreen(
+                            title = "Legislation",
+                            supporting = "South African property-related Acts and regulations",
+                            resources = directoryResources.filter { it.category == "Legislation & compliance" },
+                            saved = saved,
+                            onSaved = updateSaved,
+                            onBack = { moreSection = "Overview" },
+                            showCategoryFilters = false
+                        )
+                        else -> MoreScreen(onOpen = { moreSection = it })
+                    }
                 }
             }
         }
@@ -953,17 +973,114 @@ private fun SavedScreen(saved: Set<String>, onSaved: (Set<String>) -> Unit, dire
     }
 }
 
+
 @Composable
-private fun MoreScreen() {
+private fun ResourceLibraryScreen(
+    title: String,
+    supporting: String,
+    resources: List<Resource>,
+    saved: Set<String>,
+    onSaved: (Set<String>) -> Unit,
+    onBack: () -> Unit,
+    showCategoryFilters: Boolean = true
+) {
+    var query by remember(title) { mutableStateOf("") }
+    var selectedCategory by remember(title) { mutableStateOf("All categories") }
+    var selectedAccess by remember(title) { mutableStateOf("All access") }
+    val categories = listOf("All categories") + resources.map { it.category }.distinct().sorted()
+    val accessOptions = listOf("All access", "Free access", "Paid / fees", "Registration", "Request from authority")
+    val filtered = resources.filter { resource ->
+        val textMatch = query.isBlank() || resource.title.contains(query, ignoreCase = true) ||
+            resource.organisation.contains(query, ignoreCase = true) ||
+            resource.description.contains(query, ignoreCase = true) || resource.category.contains(query, ignoreCase = true)
+        val categoryMatch = selectedCategory == "All categories" || resource.category == selectedCategory
+        val access = resource.accessType.uppercase()
+        val accessMatch = when (selectedAccess) {
+            "Free access" -> access.contains("FREE") || access.contains("PUBLIC")
+            "Paid / fees" -> access.contains("PAID") || access.contains("FEE")
+            "Registration" -> access.contains("REGISTRATION")
+            "Request from authority" -> access.contains("REQUEST")
+            else -> true
+        }
+        textMatch && categoryMatch && accessMatch
+    }
+    Header()
+    LazyColumn(Modifier.fillMaxSize()) {
+        item {
+            Column(Modifier.padding(horizontal = 20.dp)) {
+                TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
+                    Icon(Icons.Outlined.ArrowBack, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("Back to More")
+                }
+            }
+            ScreenTitle(title, supporting)
+            SearchField(query, { query = it })
+            Spacer(Modifier.height(10.dp))
+            Text(filtered.size.toString() + if (filtered.size == 1) " resource" else " resources",
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = Muted, fontSize = 11.sp)
+        }
+        if (showCategoryFilters && categories.size > 1) {
+            item {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    categories.forEach { category ->
+                        FilterChip(selected = selectedCategory == category, onClick = { selectedCategory = category },
+                            label = { Text(category, fontSize = 10.sp) })
+                    }
+                }
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                accessOptions.forEach { access ->
+                    FilterChip(selected = selectedAccess == access, onClick = { selectedAccess = access },
+                        label = { Text(access, fontSize = 10.sp) })
+                }
+            }
+        }
+        if (filtered.isEmpty()) {
+            item {
+                Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Outlined.Description, contentDescription = null, tint = Muted, modifier = Modifier.size(36.dp))
+                    Spacer(Modifier.height(10.dp))
+                    Text("No matching documents", color = MainText, fontWeight = FontWeight.SemiBold)
+                    Text("Try another search or clear the filters.", color = Muted, fontSize = 12.sp)
+                    TextButton(onClick = { query = ""; selectedCategory = "All categories"; selectedAccess = "All access" }) { Text("Clear filters") }
+                }
+            }
+        } else {
+            items(filtered, key = { it.title }) { resource ->
+                ResourceCard(resource, resource.title in saved, {
+                    onSaved(if (resource.title in saved) saved - resource.title else saved + resource.title)
+                })
+            }
+        }
+        item {
+            Text("Documents open from their original publisher. PropertyDesk does not reproduce restricted material. Check amendments and current regulations before relying on an Act.",
+                modifier = Modifier.padding(20.dp), color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+        }
+    }
+}
+@Composable
+private fun MoreScreen(onOpen: (String) -> Unit) {
     Header()
     LazyColumn {
         item { ScreenTitle("More", "Reference areas and app information") }
-        items(listOf("Legislation & compliance", "Transaction reference library", "Document centre", "Suburb & area intelligence", "Professional directory", "Research map", "Sources & verification", "Offline storage", "About PropertyDesk")) { item ->
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp).background(Color.White, RoundedCornerShape(10.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.FolderOpen, null, tint = Navy)
+        items(listOf("Legislation & compliance", "Transaction reference library", "Document Centre", "Suburb & area intelligence", "Professional directory", "Research map", "Sources & verification", "Offline storage", "About PropertyDesk")) { item ->
+            val available = item == "Legislation & compliance" || item == "Document Centre"
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)
+                    .background(Color.White, RoundedCornerShape(10.dp))
+                    .clickable(enabled = available) { onOpen(item) }
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Outlined.FolderOpen, null, tint = if (available) Gold else Navy)
                 Spacer(Modifier.width(12.dp))
                 Text(item, modifier = Modifier.weight(1f), color = MainText, fontSize = 13.sp)
-                Text("Planned", color = Muted, fontSize = 10.sp)
+                Text(if (available) "Open" else "Planned", color = if (available) Green else Muted, fontSize = 10.sp)
             }
         }
         item {
