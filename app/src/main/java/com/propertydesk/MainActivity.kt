@@ -258,7 +258,8 @@ private fun HomeScreen(search: String, onSearch: (String) -> Unit, saved: Set<St
 }
 
 @Composable
-private fun ToolPill(title: String, icon: ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit = {}) {\n    Row(modifier.clickable { onClick() }.background(Color.White, RoundedCornerShape(10.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun ToolPill(title: String, icon: ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit = {}) {
+    Row(modifier.clickable { onClick() }.background(Color.White, RoundedCornerShape(10.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = Navy, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(7.dp))
         Text(title, color = MainText, fontSize = 11.sp, fontWeight = FontWeight.Medium)
