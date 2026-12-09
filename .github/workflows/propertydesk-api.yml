@@ -2,7 +2,7 @@ name: PropertyDesk API
 
 on:
   push:
-    branches: ["sprint-6/**", "main"]
+    branches: ["sprint-*/**", "main"]
     paths:
       - "backend/**"
       - ".github/workflows/propertydesk-api.yml"
