@@ -39,3 +39,16 @@ def test_connector_resource_rejects_unsupported_access_classification():
             source_url="https://data.example.gov.za/boundaries",
             access_classification="free",
         )
+
+
+def test_connector_resource_rejects_invalid_content_hash():
+    with pytest.raises(ValueError, match="SHA-256"):
+        ConnectorResource(
+            external_id="boundaries",
+            title="Boundaries",
+            category="geography",
+            resource_type="map",
+            source_url="https://data.example.gov.za/boundaries",
+            access_classification="free_online_access",
+            content_hash="not-a-sha256",
+        )
