@@ -52,7 +52,7 @@ private val Green = Color(0xFF24845B)
 private val Context.propertyDeskStore by preferencesDataStore(name = "propertydesk_settings")
 private val SavedResourcesKey = stringSetPreferencesKey("saved_resources")
 private val CatalogueSeedVersionKey = intPreferencesKey("catalogue_seed_version")
-private const val CATALOGUE_SEED_VERSION = 2
+private const val CATALOGUE_SEED_VERSION = 3
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -284,7 +284,7 @@ private val resources = listOf(
         "PUBLIC REGISTER; OFFICIAL SEARCH/COPY FEES MAY APPLY",
         "SOUTH AFRICA",
         "PREVIEW",
-        "2026-12-09",
+        null,
         "PropertyDesk does not sell or provide owner searches. The Deeds Office charges prescribed fees for official searches and copies. Use this link to understand the official process."
     ),
     Resource(
@@ -296,7 +296,7 @@ private val resources = listOf(
         "PUBLIC VIEWER; SOME DATA ORDERS MAY COST",
         "SOUTH AFRICA",
         "PREVIEW",
-        "2026-12-09",
+        null,
         "Use the public viewer for available information. Certain data extracts, copies or assistance may carry fees. Confirm authoritative boundaries with a professional land surveyor."
     ),
     Resource(
@@ -308,7 +308,7 @@ private val resources = listOf(
         "PUBLIC MUNICIPAL PUBLICATIONS",
         "PARTICIPATING MUNICIPALITIES",
         "PREVIEW",
-        "2026-12-09",
+        null,
         "Rolls are published and maintained by individual municipalities. Coverage, file formats and update dates differ; confirm the current roll with the municipality."
     ),
     Resource(
@@ -320,7 +320,7 @@ private val resources = listOf(
         "FREE PUBLIC DATA; COMMERCIAL REUSE SUBJECT TO TERMS",
         "SOUTH AFRICA",
         "PREVIEW",
-        "2026-12-09",
+        null,
         "This is municipal finance information, not a property valuation, deeds search or guarantee of municipal service quality. Attribute the source and do not imply National Treasury endorses PropertyDesk."
     ),
     Resource(
@@ -332,7 +332,7 @@ private val resources = listOf(
         "FREE PUBLIC ACCESS",
         "SOUTH AFRICA",
         "PREVIEW",
-        "2026-12-09",
+        null,
         "Use the original Government Gazette as the authoritative record. Check publication date and amendments before relying on a notice."
     ),
     Resource(
@@ -531,7 +531,7 @@ private val resources = listOf(
         "LIMITED PUBLIC ACCESS; AVAILABILITY TO CONFIRM",
         "SOUTH AFRICA",
         "PREVIEW",
-        "2026-12-09",
+        null,
         "Public access and service scope may be limited or subject to change. Check the official portal; this is not a promise of free access to registered deeds data."
     )
 )
