@@ -79,7 +79,7 @@ private fun PropertyDeskApp() {
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
                 when (selected) {
-                    Destination.Home -> HomeScreen(search, { search = it }, saved, { saved = it })
+                    Destination.Home -> HomeScreen(search, { search = it }, saved, { saved = it }, { selected = Destination.Tools })
                     Destination.Explore -> ExploreScreen(search, { search = it }, saved, { saved = it })
                     Destination.Tools -> ToolsScreen()
                     Destination.Saved -> SavedScreen(saved, { saved = it })
@@ -189,7 +189,7 @@ private fun ResourceCard(resource: Resource, isSaved: Boolean, onSave: () -> Uni
 }
 
 @Composable
-private fun HomeScreen(search: String, onSearch: (String) -> Unit, saved: Set<String>, onSaved: (Set<String>) -> Unit) {
+private fun HomeScreen(search: String, onSearch: (String) -> Unit, saved: Set<String>, onSaved: (Set<String>) -> Unit, onTools: () -> Unit) {
     Header("SOUTH AFRICAN PROPERTY RESEARCH")
     LazyColumn(Modifier.fillMaxSize()) {
         item {
@@ -229,12 +229,12 @@ private fun HomeScreen(search: String, onSearch: (String) -> Unit, saved: Set<St
         item {
             SectionHeading("Property tools")
             Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ToolPill("Bond calculator", Icons.Outlined.Calculate, Modifier.weight(1f))
-                ToolPill("Transfer duty", Icons.Outlined.ReceiptLong, Modifier.weight(1f))
+                ToolPill("Bond calculator", Icons.Outlined.Calculate, Modifier.weight(1f), onTools)
+                ToolPill("Transfer duty", Icons.Outlined.ReceiptLong, Modifier.weight(1f), onTools)
             }
             Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ToolPill("Commission", Icons.Outlined.Percent, Modifier.weight(1f))
-                ToolPill("Seller proceeds", Icons.Outlined.Payments, Modifier.weight(1f))
+                ToolPill("Commission", Icons.Outlined.Percent, Modifier.weight(1f), onTools)
+                ToolPill("Seller proceeds", Icons.Outlined.Payments, Modifier.weight(1f), onTools)
             }
         }
         item { SectionHeading("Featured resources") }
@@ -293,26 +293,127 @@ private fun ExploreScreen(search: String, onSearch: (String) -> Unit, saved: Set
 
 @Composable
 private fun ToolsScreen() {
+    var selected by remember { mutableStateOf("Bond repayment") }
+    var amount by remember { mutableStateOf("1500000") }
+    var rate by remember { mutableStateOf("11.0") }
+    var years by remember { mutableStateOf("20") }
+    var monthlyRent by remember { mutableStateOf("12000") }
+    var commission by remember { mutableStateOf("5") }
+    var vat by remember { mutableStateOf(true) }
+    val principal = amount.toDoubleOrNull() ?: 0.0
+    val annualRate = (rate.toDoubleOrNull() ?: 0.0) / 1200.0
+    val months = ((years.toIntOrNull() ?: 0) * 12).coerceAtLeast(0)
+    val bondPayment = if (months == 0) 0.0 else if (annualRate == 0.0) principal / months else {
+        val factor = Math.pow(1.0 + annualRate, months.toDouble())
+        principal * annualRate * factor / (factor - 1.0)
+    }
+    val rent = monthlyRent.toDoubleOrNull() ?: 0.0
+    val price = principal
+    val commissionRate = (commission.toDoubleOrNull() ?: 0.0) / 100.0
+    val commissionBase = price * commissionRate
+    val commissionTotal = commissionBase * if (vat) 1.15 else 1.0
+    val money = { value: Double -> "R " + "%,.2f".format(java.util.Locale("en", "ZA"), value) }
+
     Header()
     LazyColumn {
-        item { ScreenTitle("Property tools", "Calculators and practical estimates") }
-        items(listOf(
-            "Bond repayment calculator" to "Estimate monthly repayments from loan amount, rate and term.",
-            "Affordability calculator" to "Estimate a purchase budget from income and expenses.",
-            "Transfer duty estimator" to "Estimate duty using an effective-dated SARS schedule.",
-            "Bond registration estimate" to "Plan for indicative registration-related costs.",
-            "Commission calculator" to "Calculate commission with optional VAT.",
-            "Seller proceeds" to "Estimate net proceeds after selected costs.",
-            "Rental yield" to "Calculate gross and net rental yield."
-        )) { (title, desc) ->
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 5.dp).background(Color.White, RoundedCornerShape(12.dp)).padding(15.dp)) {
-                Text(title, color = MainText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(4.dp))
-                Text(desc, color = Muted, fontSize = 12.sp)
+        item {
+            ScreenTitle("Property tools", "Practical estimates calculated on your device")
+            Column(Modifier.padding(horizontal = 20.dp)) {
+                Text("Choose a calculator", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
-                Text("Calculator planned for next implementation step", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                val options = listOf("Bond repayment", "Commission", "Rental yield", "Seller proceeds")
+                options.chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        row.forEach { option ->
+                            val active = selected == option
+                            Text(option, modifier = Modifier.weight(1f).clickable { selected = option }
+                                .background(if (active) Navy else Color.White, RoundedCornerShape(9.dp))
+                                .padding(horizontal = 10.dp, vertical = 13.dp),
+                                color = if (active) Color.White else MainText, fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
             }
         }
+        item {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)
+                .background(Color.White, RoundedCornerShape(14.dp)).padding(16.dp)) {
+                Text(selected, color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(5.dp))
+                Text("Enter your figures below. Calculations run locally; no account or internet connection is required.",
+                    color = Muted, fontSize = 11.sp)
+                Spacer(Modifier.height(16.dp))
+                when (selected) {
+                    "Bond repayment" -> {
+                        CalculatorInput("Loan amount (R)", amount) { amount = it }
+                        CalculatorInput("Annual interest rate (%)", rate) { rate = it }
+                        CalculatorInput("Loan term (years)", years) { years = it }
+                        ResultPanel("Estimated monthly repayment", money(bondPayment))
+                        Text("Excludes bank fees, insurance, rates and other ownership costs. Actual lender terms may differ.",
+                            color = Muted, fontSize = 10.sp)
+                    }
+                    "Commission" -> {
+                        CalculatorInput("Property sale price (R)", amount) { amount = it }
+                        CalculatorInput("Commission rate (%)", commission) { commission = it }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = vat, onCheckedChange = { vat = it })
+                            Text("Include 15% VAT", color = MainText, fontSize = 12.sp)
+                        }
+                        ResultPanel("Commission amount", money(commissionBase))
+                        ResultPanel("Total including VAT", money(commissionTotal))
+                    }
+                    "Rental yield" -> {
+                        CalculatorInput("Property purchase value (R)", amount) { amount = it }
+                        CalculatorInput("Monthly rental income (R)", monthlyRent) { monthlyRent = it }
+                        val grossYield = if (price > 0) rent * 12 / price * 100 else 0.0
+                        ResultPanel("Gross annual rental yield", "%.2f%%".format(java.util.Locale.US, grossYield))
+                        Text("Gross yield excludes vacancies, levies, rates, maintenance, management fees and finance costs.",
+                            color = Muted, fontSize = 10.sp)
+                    }
+                    else -> {
+                        CalculatorInput("Expected sale price (R)", amount) { amount = it }
+                        CalculatorInput("Selling costs / bond settlement (R)", monthlyRent) { monthlyRent = it }
+                        CalculatorInput("Commission rate (%)", commission) { commission = it }
+                        val costs = (monthlyRent.toDoubleOrNull() ?: 0.0) + commissionTotal
+                        ResultPanel("Estimated proceeds before other costs", money((price - costs).coerceAtLeast(-costs)))
+                        Text("Commission VAT setting above applies here. Excludes any tax, cancellation fees and other settlement adjustments.",
+                            color = Muted, fontSize = 10.sp)
+                    }
+                }
+            }
+        }
+        item {
+            Column(Modifier.padding(20.dp)) {
+                Text("Important", color = MainText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("These are indicative calculations, not financial, tax or legal advice. Transfer duty and conveyancing estimates will be added only after the applicable official SARS schedule and fee basis have been verified and dated.",
+                    color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalculatorInput(label: String, value: String, onValue: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+        Text(label, color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(5.dp))
+        androidx.compose.material3.OutlinedTextField(
+            value = value, onValueChange = { onValue(it.filter { c -> c.isDigit() || c == '.' }) },
+            modifier = Modifier.fillMaxWidth(), singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(color = MainText, fontSize = 14.sp),
+            shape = RoundedCornerShape(9.dp)
+        )
+    }
+}
+
+@Composable
+private fun ResultPanel(label: String, value: String) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).background(Color(0xFFF3F5F7), RoundedCornerShape(9.dp)).padding(13.dp)) {
+        Text(label, color = Muted, fontSize = 10.sp)
+        Spacer(Modifier.height(3.dp))
+        Text(value, color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
     }
 }
 
