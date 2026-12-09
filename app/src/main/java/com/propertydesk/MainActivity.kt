@@ -28,6 +28,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.propertydesk.data.PropertyDeskDatabaseProvider
+import com.propertydesk.data.ResourceEntity
 
 private val Navy = Color(0xFF17263A)
 private val DeepNavy = Color(0xFF101C2B)
@@ -61,6 +63,23 @@ private fun PropertyDeskApp() {
     var selected by remember { mutableStateOf(Destination.Home) }
     var search by remember { mutableStateOf("") }
     val context = LocalContext.current
+    val database = remember { PropertyDeskDatabaseProvider.get(context) }
+    LaunchedEffect(database) {
+        val dao = database.resourceDao()
+        if (dao.count() == 0) {
+            dao.upsertAll(resources.map { resource ->
+                ResourceEntity(
+                    id = resource.title.lowercase().replace(" ", "-"),
+                    title = resource.title,
+                    organisation = resource.organisation,
+                    category = resource.category,
+                    description = resource.description,
+                    verificationStatus = "PREVIEW",
+                    caveat = "Prototype directory entry. Confirm the official source URL and verification date before publishing as live."
+                )
+            })
+        }
+    }
     val scope = rememberCoroutineScope()
     val saved by context.propertyDeskStore.data
         .map { preferences -> preferences[SavedResourcesKey] ?: emptySet() }
