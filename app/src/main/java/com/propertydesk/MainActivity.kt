@@ -1,6 +1,7 @@
 package com.propertydesk
 
 import android.os.Bundle
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -14,6 +15,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -30,6 +37,9 @@ private val Border = Color(0xFFE3E7ED)
 private val MainText = Color(0xFF202B38)
 private val Muted = Color(0xFF687587)
 private val Green = Color(0xFF24845B)
+
+private val Context.propertyDeskStore by preferencesDataStore(name = "propertydesk_settings")
+private val SavedResourcesKey = stringSetPreferencesKey("saved_resources")
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,7 +60,14 @@ private enum class Destination(val label: String, val icon: ImageVector) {
 private fun PropertyDeskApp() {
     var selected by remember { mutableStateOf(Destination.Home) }
     var search by remember { mutableStateOf("") }
-    var saved by remember { mutableStateOf(setOf<String>()) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val saved by context.propertyDeskStore.data
+        .map { preferences -> preferences[SavedResourcesKey] ?: emptySet() }
+        .collectAsState(initial = emptySet())
+    val updateSaved: (Set<String>) -> Unit = { updated ->
+        scope.launch { context.propertyDeskStore.edit { preferences -> preferences[SavedResourcesKey] = updated } }
+    }
     MaterialTheme(
         colorScheme = lightColorScheme(
             primary = Navy, onPrimary = Color.White, secondary = Gold,
@@ -79,7 +96,7 @@ private fun PropertyDeskApp() {
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
                 when (selected) {
-                    Destination.Home -> HomeScreen(search, { search = it }, saved, { saved = it }, { selected = Destination.Tools })
+                    Destination.Home -> HomeScreen(search, { search = it }, saved, updateSaved, { selected = Destination.Tools })
                     Destination.Explore -> ExploreScreen(search, { search = it }, saved, { saved = it })
                     Destination.Tools -> ToolsScreen()
                     Destination.Saved -> SavedScreen(saved, { saved = it })
