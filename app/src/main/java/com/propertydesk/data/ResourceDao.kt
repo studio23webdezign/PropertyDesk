@@ -15,7 +15,10 @@ interface ResourceDao {
         SELECT * FROM resource_catalogue
         WHERE (:query = '' OR title LIKE '%' || :query || '%'
             OR organisation LIKE '%' || :query || '%'
-            OR category LIKE '%' || :query || '%')
+            OR category LIKE '%' || :query || '%'
+            OR description LIKE '%' || :query || '%'
+            OR coverage LIKE '%' || :query || '%'
+            OR accessType LIKE '%' || :query || '%')
         ORDER BY title
     """)
     fun search(query: String): Flow<List<ResourceEntity>>
