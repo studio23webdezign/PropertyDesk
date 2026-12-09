@@ -52,7 +52,7 @@ private val Green = Color(0xFF24845B)
 private val Context.propertyDeskStore by preferencesDataStore(name = "propertydesk_settings")
 private val SavedResourcesKey = stringSetPreferencesKey("saved_resources")
 private val CatalogueSeedVersionKey = intPreferencesKey("catalogue_seed_version")
-private const val CATALOGUE_SEED_VERSION = 3
+private const val CATALOGUE_SEED_VERSION = 4
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -73,6 +73,7 @@ private enum class Destination(val label: String, val icon: ImageVector) {
 private fun PropertyDeskApp() {
     var selected by remember { mutableStateOf(Destination.Home) }
     var search by remember { mutableStateOf("") }
+    var moreSection by remember { mutableStateOf("Overview") }
     val context = LocalContext.current
     val database = remember { PropertyDeskDatabaseProvider.get(context) }
     LaunchedEffect(database) {
@@ -150,7 +151,26 @@ private fun PropertyDeskApp() {
                     Destination.Explore -> ExploreScreen(search, { search = it }, saved, updateSaved, directoryResources, searchResults)
                     Destination.Tools -> ToolsScreen()
                     Destination.Saved -> SavedScreen(saved, updateSaved, directoryResources)
-                    Destination.More -> MoreScreen()
+                    Destination.More -> when (moreSection) {
+                        "Document Centre" -> ResourceLibraryScreen(
+                            title = "Document Centre",
+                            supporting = "Official documents and reference material",
+                            resources = directoryResources.filter { !it.directDocumentUrl.isNullOrBlank() },
+                            saved = saved,
+                            onSaved = updateSaved,
+                            onBack = { moreSection = "Overview" }
+                        )
+                        "Legislation & compliance" -> ResourceLibraryScreen(
+                            title = "Legislation",
+                            supporting = "South African property-related Acts and regulations",
+                            resources = directoryResources.filter { it.category == "Legislation & compliance" },
+                            saved = saved,
+                            onSaved = updateSaved,
+                            onBack = { moreSection = "Overview" },
+                            showCategoryFilters = false
+                        )
+                        else -> MoreScreen(onOpen = { moreSection = it })
+                    }
                 }
             }
         }
@@ -533,6 +553,142 @@ private val resources = listOf(
         "PREVIEW",
         null,
         "Public access and service scope may be limited or subject to change. Check the official portal; this is not a promise of free access to registered deeds data."
+    ),
+    Resource(
+        "Deeds Registries Act 47 of 1937",
+        "South African Government",
+        "Legislation & compliance",
+        "Officially published principal Act governing deeds registries and registration of deeds. The linked PDF is the original published Act, not a consolidated current text.",
+        "https://www.gov.za/documents/deeds-registries-act-26-may-1937-0000",
+        "FREE ONLINE ACCESS",
+        "SOUTH AFRICA",
+        "PREVIEW",
+        null,
+        "This is the original 1937 Act. Amendments include Deeds Registries Amendment Act 20 of 2024, with selected provisions commencing on 1 September 2025, and later regulations/fee notices. Check all amendments and current regulations before use.",
+        "https://www.gov.za/sites/default/files/gcis_document/201505/act47of1937.pdf",
+        null,
+        "https://www.gov.za/documents/deeds-registries-act-26-may-1937-0000",
+        "PDF",
+        false
+    ),
+    Resource(
+        "Sectional Titles Act 95 of 1986",
+        "South African Government",
+        "Legislation & compliance",
+        "Principal Act for sectional title ownership, sections, common property, transfers and real rights. Official government PDF.",
+        "https://www.gov.za/documents/sectional-titles-act-17-sep-1986-0000",
+        "FREE ONLINE ACCESS",
+        "SOUTH AFRICA",
+        "PREVIEW",
+        null,
+        "The linked PDF is the principal Act and is not a consolidated current text. The government page lists amendments, including the Sectional Titles Amendment Act 13 of 2022. Check subsequent amendments and regulations.",
+        "https://www.gov.za/sites/default/files/gcis_document/201503/act-95-1986.pdf",
+        null,
+        "https://www.gov.za/documents/sectional-titles-act-17-sep-1986-0000",
+        "PDF",
+        false
+    ),
+    Resource(
+        "Sectional Titles Schemes Management Act 8 of 2011",
+        "South African Government",
+        "Legislation & compliance",
+        "Principal Act covering bodies corporate, management of sectional title schemes and scheme rules.",
+        "https://www.gov.za/documents/sectional-titles-schemes-management-act",
+        "FREE ONLINE ACCESS",
+        "SOUTH AFRICA",
+        "PREVIEW",
+        null,
+        "The linked PDF is the original published Act. Check current amendments, regulations and prescribed management/conduct rules before relying on it.",
+        "https://www.gov.za/sites/default/files/gcis_document/201409/a82011.pdf",
+        null,
+        "https://www.gov.za/documents/sectional-titles-schemes-management-act",
+        "PDF",
+        false
+    ),
+    Resource(
+        "Spatial Planning and Land Use Management Act 16 of 2013",
+        "South African Government",
+        "Legislation & compliance",
+        "National framework for spatial planning and land-use management, including municipal planning and land-use schemes.",
+        "https://www.gov.za/documents/spatial-planning-and-land-use-management-act",
+        "FREE ONLINE ACCESS",
+        "SOUTH AFRICA",
+        "PREVIEW",
+        null,
+        "The government page identifies the Municipal Fiscal Powers and Functions Amendment Act 4 of 2024 as an amendment. The linked PDF is the principal Act; check current amendments, provincial legislation and municipal schemes.",
+        "https://www.gov.za/sites/default/files/gcis_document/201409/367305-8act16of20.pdf",
+        null,
+        "https://www.gov.za/documents/spatial-planning-and-land-use-management-act",
+        "PDF",
+        false
+    ),
+    Resource(
+        "National Building Regulations and Building Standards Act 103 of 1977",
+        "South African Government",
+        "Legislation & compliance",
+        "Principal Act concerning building standards and uniformity in building law within local authority areas.",
+        "https://www.gov.za/documents/national-building-regulations-and-building-standards-act-16-apr-2015-1302",
+        "FREE ONLINE ACCESS",
+        "SOUTH AFRICA",
+        "PREVIEW",
+        null,
+        "The linked PDF is the principal Act, not a consolidated current text. Building regulations and amendments are separate instruments; confirm the applicable national and municipal requirements.",
+        "https://www.gov.za/sites/default/files/gcis_document/201504/act-103-1977.pdf",
+        null,
+        "https://www.gov.za/documents/national-building-regulations-and-building-standards-act-16-apr-2015-1302",
+        "PDF",
+        false
+    ),
+    Resource(
+        "Local Government: Municipal Systems Act 32 of 2000",
+        "South African Government",
+        "Legislation & compliance",
+        "Municipal governance framework relevant to municipal planning processes, public participation, service delivery and municipal administration.",
+        "https://www.gov.za/documents/local-government-municipal-systems-act",
+        "FREE ONLINE ACCESS",
+        "SOUTH AFRICA",
+        "PREVIEW",
+        null,
+        "The linked PDF is the principal Act. The government page lists later amendments, including the Municipal Systems Amendment Act 3 of 2022. Check all amendments and regulations.",
+        "https://www.gov.za/sites/default/files/gcis_document/201409/a32-000.pdf",
+        null,
+        "https://www.gov.za/documents/local-government-municipal-systems-act",
+        "PDF",
+        false
+    ),
+    Resource(
+        "Rental Housing Act 50 of 1999",
+        "South African Government",
+        "Legislation & compliance",
+        "National framework for rental housing, landlord and tenant relationships and Rental Housing Tribunals.",
+        "https://www.gov.za/ts/documents/rental-housing-act",
+        "FREE ONLINE ACCESS",
+        "SOUTH AFRICA",
+        "PREVIEW",
+        null,
+        "The linked PDF is the principal Act. The government page lists the Rental Housing Amendment Acts 35 of 2014 and 43 of 2007. Check current amendments and provincial tribunal processes.",
+        "https://www.gov.za/sites/default/files/gcis_document/201409/a50-99.pdf",
+        null,
+        "https://www.gov.za/ts/documents/rental-housing-act",
+        "PDF",
+        false
+    ),
+    Resource(
+        "Property Practitioners Act 22 of 2019",
+        "South African Government",
+        "Legislation & compliance",
+        "Act establishing the regulatory framework for property practitioners, consumer protection, compliance and the Property Practitioners Regulatory Authority.",
+        "https://www.gov.za/documents/acts/property-practitioners-act-22-2019-english-tshivenda-03-oct-2019",
+        "FREE ONLINE ACCESS",
+        "SOUTH AFRICA",
+        "PREVIEW",
+        null,
+        "This is the published Act. Read it together with applicable regulations, later amendments, PPRA notices and directives. This entry is a document reference, not legal advice.",
+        "https://www.gov.za/sites/default/files/gcis_document/201910/42746gon1295.pdf",
+        null,
+        "https://www.gov.za/documents/acts/property-practitioners-act-22-2019-english-tshivenda-03-oct-2019",
+        "PDF",
+        false
     )
 )
 
@@ -953,17 +1109,114 @@ private fun SavedScreen(saved: Set<String>, onSaved: (Set<String>) -> Unit, dire
     }
 }
 
+
 @Composable
-private fun MoreScreen() {
+private fun ResourceLibraryScreen(
+    title: String,
+    supporting: String,
+    resources: List<Resource>,
+    saved: Set<String>,
+    onSaved: (Set<String>) -> Unit,
+    onBack: () -> Unit,
+    showCategoryFilters: Boolean = true
+) {
+    var query by remember(title) { mutableStateOf("") }
+    var selectedCategory by remember(title) { mutableStateOf("All categories") }
+    var selectedAccess by remember(title) { mutableStateOf("All access") }
+    val categories = listOf("All categories") + resources.map { it.category }.distinct().sorted()
+    val accessOptions = listOf("All access", "Free access", "Paid / fees", "Registration", "Request from authority")
+    val filtered = resources.filter { resource ->
+        val textMatch = query.isBlank() || resource.title.contains(query, ignoreCase = true) ||
+            resource.organisation.contains(query, ignoreCase = true) ||
+            resource.description.contains(query, ignoreCase = true) || resource.category.contains(query, ignoreCase = true)
+        val categoryMatch = selectedCategory == "All categories" || resource.category == selectedCategory
+        val access = resource.accessType.uppercase()
+        val accessMatch = when (selectedAccess) {
+            "Free access" -> access.contains("FREE")
+            "Paid / fees" -> access.contains("PAID") || access.contains("FEE")
+            "Registration" -> access.contains("REGISTRATION")
+            "Request from authority" -> access.contains("REQUEST")
+            else -> true
+        }
+        textMatch && categoryMatch && accessMatch
+    }
+    Header()
+    LazyColumn(Modifier.fillMaxSize()) {
+        item {
+            Column(Modifier.padding(horizontal = 20.dp)) {
+                TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
+                    Icon(Icons.Outlined.ArrowBack, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("Back to More")
+                }
+            }
+            ScreenTitle(title, supporting)
+            SearchField(query, { query = it })
+            Spacer(Modifier.height(10.dp))
+            Text(filtered.size.toString() + if (filtered.size == 1) " resource" else " resources",
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = Muted, fontSize = 11.sp)
+        }
+        if (showCategoryFilters && categories.size > 1) {
+            item {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    categories.forEach { category ->
+                        FilterChip(selected = selectedCategory == category, onClick = { selectedCategory = category },
+                            label = { Text(category, fontSize = 10.sp) })
+                    }
+                }
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                accessOptions.forEach { access ->
+                    FilterChip(selected = selectedAccess == access, onClick = { selectedAccess = access },
+                        label = { Text(access, fontSize = 10.sp) })
+                }
+            }
+        }
+        if (filtered.isEmpty()) {
+            item {
+                Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Outlined.Description, contentDescription = null, tint = Muted, modifier = Modifier.size(36.dp))
+                    Spacer(Modifier.height(10.dp))
+                    Text("No matching documents", color = MainText, fontWeight = FontWeight.SemiBold)
+                    Text("Try another search or clear the filters.", color = Muted, fontSize = 12.sp)
+                    TextButton(onClick = { query = ""; selectedCategory = "All categories"; selectedAccess = "All access" }) { Text("Clear filters") }
+                }
+            }
+        } else {
+            items(filtered, key = { it.title }) { resource ->
+                ResourceCard(resource, resource.title in saved, {
+                    onSaved(if (resource.title in saved) saved - resource.title else saved + resource.title)
+                })
+            }
+        }
+        item {
+            Text("Documents open from their original publisher. PropertyDesk does not reproduce restricted material. Check amendments and current regulations before relying on an Act.",
+                modifier = Modifier.padding(20.dp), color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+        }
+    }
+}
+@Composable
+private fun MoreScreen(onOpen: (String) -> Unit) {
     Header()
     LazyColumn {
         item { ScreenTitle("More", "Reference areas and app information") }
-        items(listOf("Legislation & compliance", "Transaction reference library", "Document centre", "Suburb & area intelligence", "Professional directory", "Research map", "Sources & verification", "Offline storage", "About PropertyDesk")) { item ->
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp).background(Color.White, RoundedCornerShape(10.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.FolderOpen, null, tint = Navy)
+        items(listOf("Legislation & compliance", "Transaction reference library", "Document Centre", "Suburb & area intelligence", "Professional directory", "Research map", "Sources & verification", "Offline storage", "About PropertyDesk")) { item ->
+            val available = item == "Legislation & compliance" || item == "Document Centre"
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)
+                    .background(Color.White, RoundedCornerShape(10.dp))
+                    .clickable(enabled = available) { onOpen(item) }
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Outlined.FolderOpen, null, tint = if (available) Gold else Navy)
                 Spacer(Modifier.width(12.dp))
                 Text(item, modifier = Modifier.weight(1f), color = MainText, fontSize = 13.sp)
-                Text("Planned", color = Muted, fontSize = 10.sp)
+                Text(if (available) "Open" else "Planned", color = if (available) Green else Muted, fontSize = 10.sp)
             }
         }
         item {
