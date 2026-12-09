@@ -40,3 +40,8 @@ Official reference: https://www.sars.gov.za/tax-rates/transfer-duty/
 7. Confirm the VAT switch sets the estimate to R0 and displays the qualification warning.
 8. Confirm invalid bond rate/term values show guidance and do not crash.
 9. Test all four existing calculators after the new option is added.
+
+
+## Catalogue metadata correction
+
+- Preview resources do not carry a `lastVerifiedAt` date. A catalogue seed version increment ensures existing installations refresh the corrected bundled metadata on upgrade.
