@@ -96,7 +96,7 @@ private fun PropertyDeskApp() {
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
                 when (selected) {
-                    Destination.Home -> HomeScreen(search, { search = it }, saved, updateSaved, { selected = Destination.Tools }, { selected = Destination.Explore })
+                    Destination.Home -> HomeScreen(search, { search = it; if (it.isNotBlank()) selected = Destination.Explore }, saved, updateSaved, { selected = Destination.Tools }, { selected = Destination.Explore })
                     Destination.Explore -> ExploreScreen(search, { search = it }, saved, updateSaved)
                     Destination.Tools -> ToolsScreen()
                     Destination.Saved -> SavedScreen(saved, updateSaved)
@@ -254,7 +254,7 @@ private fun HomeScreen(search: String, onSearch: (String) -> Unit, saved: Set<St
                 quick.chunked(2).forEach { pair ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         pair.forEach { (title, icon, desc) ->
-                            Column(Modifier.weight(1f).padding(bottom = 10.dp).background(Color.White, RoundedCornerShape(12.dp)).padding(13.dp)) {
+                            Column(Modifier.weight(1f).padding(bottom = 10.dp).background(Color.White, RoundedCornerShape(12.dp)).clickable { onExplore() }.padding(13.dp)) {
                                 Icon(icon, null, tint = Gold, modifier = Modifier.size(22.dp))
                                 Spacer(Modifier.height(12.dp))
                                 Text(title, color = MainText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -487,7 +487,7 @@ private fun MoreScreen() {
                 Icon(Icons.Outlined.FolderOpen, null, tint = Navy)
                 Spacer(Modifier.width(12.dp))
                 Text(item, modifier = Modifier.weight(1f), color = MainText, fontSize = 13.sp)
-                Icon(Icons.Outlined.ChevronRight, null, tint = Muted)
+                Text("Planned", color = Muted, fontSize = 10.sp)
             }
         }
         item {
