@@ -10,6 +10,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -700,24 +702,69 @@ private fun ToolPill(title: String, icon: ImageVector, modifier: Modifier = Modi
 
 @Composable
 private fun ExploreScreen(search: String, onSearch: (String) -> Unit, saved: Set<String>, onSaved: (Set<String>) -> Unit, directoryResources: List<Resource>, searchResults: List<Resource>) {
+    var selectedCategory by remember { mutableStateOf("All") }
+    val categories = remember(directoryResources) {
+        listOf("All") + directoryResources.map { it.category }.distinct().sorted()
+    }
+    val searchedResources = if (search.isBlank()) directoryResources else searchResults
+    val visibleResources = if (selectedCategory == "All") searchedResources
+        else searchedResources.filter { it.category == selectedCategory }
+
     Header()
-    Column {
+    Column(Modifier.fillMaxSize()) {
         ScreenTitle("Explore", "Browse South African property resources")
         SearchField(search, onSearch)
-        val visibleResources = if (search.isBlank()) directoryResources else searchResults
-        LazyColumn(Modifier.fillMaxSize().padding(top = 10.dp)) {
-            items(visibleResources) { resource ->
-                ResourceCard(resource, resource.title in saved, {
-                    onSaved(if (resource.title in saved) saved - resource.title else saved + resource.title)
-                })
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            categories.forEach { category ->
+                FilterChip(
+                    selected = selectedCategory == category,
+                    onClick = { selectedCategory = category },
+                    label = { Text(category, fontSize = 11.sp) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Navy,
+                        selectedLabelColor = Color.White
+                    )
+                )
             }
-            item { SectionHeading("More directories") }
-            items(listOf("Property market research", "Legislation & compliance", "Transaction reference library", "Document centre", "Suburb & area intelligence", "Professional directory", "Research map")) { name ->
-                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp).background(Color.White, RoundedCornerShape(10.dp)).padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.FolderOpen, null, tint = Navy)
-                    Spacer(Modifier.width(12.dp))
-                    Text(name, modifier = Modifier.weight(1f), color = MainText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                    Text("Planned", color = Muted, fontSize = 10.sp)
+        }
+        Text(
+            "${visibleResources.size} resources",
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 3.dp),
+            color = Muted,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium
+        )
+        if (visibleResources.isEmpty()) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 42.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(Icons.Outlined.SearchOff, null, tint = Muted, modifier = Modifier.size(34.dp))
+                Spacer(Modifier.height(10.dp))
+                Text("No matching resources", color = MainText, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Try another search term or clear the category filter.",
+                    color = Muted,
+                    fontSize = 12.sp
+                )
+                Spacer(Modifier.height(10.dp))
+                TextButton(onClick = {
+                    selectedCategory = "All"
+                    onSearch("")
+                }) {
+                    Text("Clear filters")
+                }
+            }
+        } else {
+            LazyColumn(Modifier.fillMaxSize().padding(top = 6.dp)) {
+                items(visibleResources, key = { it.title }) { resource ->
+                    ResourceCard(resource, resource.title in saved, {
+                        onSaved(if (resource.title in saved) saved - resource.title else saved + resource.title)
+                    })
                 }
             }
         }
