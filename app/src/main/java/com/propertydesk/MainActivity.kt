@@ -23,8 +23,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +49,8 @@ private val Green = Color(0xFF24845B)
 
 private val Context.propertyDeskStore by preferencesDataStore(name = "propertydesk_settings")
 private val SavedResourcesKey = stringSetPreferencesKey("saved_resources")
+private val CatalogueSeedVersionKey = intPreferencesKey("catalogue_seed_version")
+private const val CATALOGUE_SEED_VERSION = 2
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -70,29 +74,36 @@ private fun PropertyDeskApp() {
     val context = LocalContext.current
     val database = remember { PropertyDeskDatabaseProvider.get(context) }
     LaunchedEffect(database) {
-        val dao = database.resourceDao()
-        dao.upsertAll(resources.map { resource ->
-            ResourceEntity(
-                id = resource.title.lowercase().replace(" ", "-"),
-                title = resource.title,
-                organisation = resource.organisation,
-                category = resource.category,
-                description = resource.description,
-                sourceUrl = resource.sourceUrl,
-                directDocumentUrl = resource.directDocumentUrl,
-                downloadUrl = resource.downloadUrl,
-                infoUrl = resource.infoUrl,
-                documentFormat = resource.documentFormat,
-                downloadPermitted = resource.downloadPermitted,
-                accessType = resource.accessType,
-                coverage = resource.coverage,
-                verificationStatus = resource.verificationStatus,
-                lastVerifiedAt = resource.lastVerifiedAt,
-                caveat = resource.caveat
-            )
-        })
+        val storedSeedVersion = context.propertyDeskStore.data.first()[CatalogueSeedVersionKey] ?: 0
+        if (storedSeedVersion < CATALOGUE_SEED_VERSION) {
+            database.resourceDao().upsertAll(resources.map { resource ->
+                ResourceEntity(
+                    id = resource.title.lowercase().replace(" ", "-"),
+                    title = resource.title,
+                    organisation = resource.organisation,
+                    category = resource.category,
+                    description = resource.description,
+                    sourceUrl = resource.sourceUrl,
+                    directDocumentUrl = resource.directDocumentUrl,
+                    downloadUrl = resource.downloadUrl,
+                    infoUrl = resource.infoUrl,
+                    documentFormat = resource.documentFormat,
+                    downloadPermitted = resource.downloadPermitted,
+                    accessType = resource.accessType,
+                    coverage = resource.coverage,
+                    verificationStatus = resource.verificationStatus,
+                    lastVerifiedAt = resource.lastVerifiedAt,
+                    caveat = resource.caveat
+                )
+            })
+            context.propertyDeskStore.edit { preferences ->
+                preferences[CatalogueSeedVersionKey] = CATALOGUE_SEED_VERSION
+            }
+        }
     }
     val catalogue by database.resourceDao().observeAll().collectAsState(initial = emptyList())
+    val searchResultsEntities by database.resourceDao().search(search).collectAsState(initial = emptyList())
+    val searchResults = remember(searchResultsEntities) { searchResultsEntities.map { it.toResource() } }
     val directoryResources = remember(catalogue) {
         if (catalogue.isEmpty()) resources else catalogue.map { entry ->
             Resource(entry.title, entry.organisation, entry.category, entry.description, entry.sourceUrl, entry.accessType, entry.coverage, entry.verificationStatus, entry.lastVerifiedAt, entry.caveat, entry.directDocumentUrl, entry.downloadUrl, entry.infoUrl, entry.documentFormat, entry.downloadPermitted)
@@ -134,7 +145,7 @@ private fun PropertyDeskApp() {
             Column(Modifier.fillMaxSize().padding(padding)) {
                 when (selected) {
                     Destination.Home -> HomeScreen(search, { search = it; if (it.isNotBlank()) selected = Destination.Explore }, saved, updateSaved, directoryResources, { selected = Destination.Tools }, { selected = Destination.Explore })
-                    Destination.Explore -> ExploreScreen(search, { search = it }, saved, updateSaved, directoryResources)
+                    Destination.Explore -> ExploreScreen(search, { search = it }, saved, updateSaved, directoryResources, searchResults)
                     Destination.Tools -> ToolsScreen()
                     Destination.Saved -> SavedScreen(saved, updateSaved, directoryResources)
                     Destination.More -> MoreScreen()
@@ -223,6 +234,24 @@ private data class Resource(
     val infoUrl: String? = null,
     val documentFormat: String? = null,
     val downloadPermitted: Boolean = false
+)
+
+private fun ResourceEntity.toResource() = Resource(
+    title = title,
+    organisation = organisation,
+    category = category,
+    description = description,
+    sourceUrl = sourceUrl,
+    accessType = accessType,
+    coverage = coverage,
+    verificationStatus = verificationStatus,
+    lastVerifiedAt = lastVerifiedAt,
+    caveat = caveat,
+    directDocumentUrl = directDocumentUrl,
+    downloadUrl = downloadUrl,
+    infoUrl = infoUrl,
+    documentFormat = documentFormat,
+    downloadPermitted = downloadPermitted
 )
 
 private fun enqueueDocumentDownload(context: Context, resource: Resource) {
@@ -670,13 +699,14 @@ private fun ToolPill(title: String, icon: ImageVector, modifier: Modifier = Modi
 }
 
 @Composable
-private fun ExploreScreen(search: String, onSearch: (String) -> Unit, saved: Set<String>, onSaved: (Set<String>) -> Unit, directoryResources: List<Resource>) {
+private fun ExploreScreen(search: String, onSearch: (String) -> Unit, saved: Set<String>, onSaved: (Set<String>) -> Unit, directoryResources: List<Resource>, searchResults: List<Resource>) {
     Header()
     Column {
         ScreenTitle("Explore", "Browse South African property resources")
         SearchField(search, onSearch)
+        val visibleResources = if (search.isBlank()) directoryResources else searchResults
         LazyColumn(Modifier.fillMaxSize().padding(top = 10.dp)) {
-            items(directoryResources.filter { search.isBlank() || (it.title + it.organisation + it.category).contains(search, true) }) { resource ->
+            items(visibleResources) { resource ->
                 ResourceCard(resource, resource.title in saved, {
                     onSaved(if (resource.title in saved) saved - resource.title else saved + resource.title)
                 })
