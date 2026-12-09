@@ -59,12 +59,13 @@ If the database is not configured or cannot be reached, data endpoints return a 
 - Direct table privileges are revoked from `anon` and `authenticated`.
 - Table privileges are granted to `service_role` for server-side backend use only.
 - The timestamp trigger function cannot be executed by `anon` or `authenticated`.
+- Migration `0004_harden_function_search_path.sql` pins the timestamp and provenance RPC function search paths to trusted schemas; apply migrations in order only after explicit approval.
 - No real project key is stored in source control.
 - No public connector data is seeded until its source, access conditions and reuse rules have been reviewed.
 
 ## Data integrity rules
 
-Every resource should retain its original source URL, access classification, reuse permission, retrieval timestamp, verification timestamp, geographic scope and source attribution. Retrieval time is not the same as verification time. Private property-owner information and restricted services are out of scope.
+Every resource should retain its original source URL, access classification, reuse permission, retrieval timestamp, verification timestamp, geographic scope and source attribution. Retrieval time is not the same as verification time. Document metadata is matched by both parent resource and document URL because the schema intentionally permits multiple documents per resource. Private property-owner information and restricted services are out of scope.
 
 ## Next steps
 
