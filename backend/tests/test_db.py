@@ -27,8 +27,8 @@ def test_search_uses_server_key_and_sanitised_plain_text(monkeypatch):
     monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "server-only-test-secret")
     captured = {}
 
-    def fake_get(url, params, headers, timeout):
-        captured.update(url=url, params=params, headers=headers, timeout=timeout)
+    def fake_get(url, **kwargs):
+        captured.update(url=url, **kwargs)
         return FakeResponse()
 
     monkeypatch.setattr(db.httpx, "get", fake_get)
@@ -42,6 +42,8 @@ def test_search_uses_server_key_and_sanitised_plain_text(monkeypatch):
     assert captured["headers"]["Authorization"] == "Bearer server-only-test-secret"
     assert captured["headers"]["apikey"] == "server-only-test-secret"
     assert captured["timeout"] == 12.0
+    assert captured["follow_redirects"] is False
+    assert captured["trust_env"] is False
 
 
 def test_create_source_uses_server_credentials_and_forces_planned_status(monkeypatch):
