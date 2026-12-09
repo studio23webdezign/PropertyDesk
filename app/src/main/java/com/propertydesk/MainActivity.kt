@@ -52,7 +52,7 @@ private val Green = Color(0xFF24845B)
 private val Context.propertyDeskStore by preferencesDataStore(name = "propertydesk_settings")
 private val SavedResourcesKey = stringSetPreferencesKey("saved_resources")
 private val CatalogueSeedVersionKey = intPreferencesKey("catalogue_seed_version")
-private const val CATALOGUE_SEED_VERSION = 2
+private const val CATALOGUE_SEED_VERSION = 3
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -284,7 +284,7 @@ private val resources = listOf(
         "PUBLIC REGISTER; OFFICIAL SEARCH/COPY FEES MAY APPLY",
         "SOUTH AFRICA",
         "PREVIEW",
-        "2026-12-09",
+        null,
         "PropertyDesk does not sell or provide owner searches. The Deeds Office charges prescribed fees for official searches and copies. Use this link to understand the official process."
     ),
     Resource(
@@ -296,7 +296,7 @@ private val resources = listOf(
         "PUBLIC VIEWER; SOME DATA ORDERS MAY COST",
         "SOUTH AFRICA",
         "PREVIEW",
-        "2026-12-09",
+        null,
         "Use the public viewer for available information. Certain data extracts, copies or assistance may carry fees. Confirm authoritative boundaries with a professional land surveyor."
     ),
     Resource(
@@ -308,7 +308,7 @@ private val resources = listOf(
         "PUBLIC MUNICIPAL PUBLICATIONS",
         "PARTICIPATING MUNICIPALITIES",
         "PREVIEW",
-        "2026-12-09",
+        null,
         "Rolls are published and maintained by individual municipalities. Coverage, file formats and update dates differ; confirm the current roll with the municipality."
     ),
     Resource(
@@ -320,7 +320,7 @@ private val resources = listOf(
         "FREE PUBLIC DATA; COMMERCIAL REUSE SUBJECT TO TERMS",
         "SOUTH AFRICA",
         "PREVIEW",
-        "2026-12-09",
+        null,
         "This is municipal finance information, not a property valuation, deeds search or guarantee of municipal service quality. Attribute the source and do not imply National Treasury endorses PropertyDesk."
     ),
     Resource(
@@ -332,7 +332,7 @@ private val resources = listOf(
         "FREE PUBLIC ACCESS",
         "SOUTH AFRICA",
         "PREVIEW",
-        "2026-12-09",
+        null,
         "Use the original Government Gazette as the authoritative record. Check publication date and amendments before relying on a notice."
     ),
     Resource(
@@ -531,7 +531,7 @@ private val resources = listOf(
         "LIMITED PUBLIC ACCESS; AVAILABILITY TO CONFIRM",
         "SOUTH AFRICA",
         "PREVIEW",
-        "2026-12-09",
+        null,
         "Public access and service scope may be limited or subject to change. Check the official portal; this is not a promise of free access to registered deeds data."
     )
 )
@@ -771,6 +771,15 @@ private fun ExploreScreen(search: String, onSearch: (String) -> Unit, saved: Set
     }
 }
 
+private fun calculateTransferDuty(value: Double): Double = when {
+    value <= 1_210_000.0 -> 0.0
+    value <= 1_663_800.0 -> (value - 1_210_000.0) * 0.03
+    value <= 2_329_300.0 -> 13_614.0 + (value - 1_663_800.0) * 0.06
+    value <= 2_994_800.0 -> 53_544.0 + (value - 2_329_300.0) * 0.08
+    value <= 13_310_000.0 -> 106_784.0 + (value - 2_994_800.0) * 0.11
+    else -> 1_241_456.0 + (value - 13_310_000.0) * 0.13
+}
+
 @Composable
 private fun ToolsScreen() {
     var selected by remember { mutableStateOf("Bond repayment") }
@@ -780,19 +789,25 @@ private fun ToolsScreen() {
     var monthlyRent by remember { mutableStateOf("12000") }
     var commission by remember { mutableStateOf("5") }
     var vat by remember { mutableStateOf(true) }
-    val principal = amount.toDoubleOrNull() ?: 0.0
-    val annualRate = (rate.toDoubleOrNull() ?: 0.0) / 1200.0
-    val months = ((years.toIntOrNull() ?: 0) * 12).coerceAtLeast(0)
+    var saleSubjectToVat by remember { mutableStateOf(false) }
+    val principal = amount.toDoubleOrNull()?.takeIf { it >= 0.0 } ?: 0.0
+    val annualRateValue = rate.toDoubleOrNull()?.takeIf { it in 0.0..100.0 }
+    val annualRate = (annualRateValue ?: 0.0) / 1200.0
+    val yearsValue = years.toIntOrNull()?.takeIf { it in 1..50 } ?: 0
+    val months = yearsValue * 12
     val bondPayment = if (months == 0) 0.0 else if (annualRate == 0.0) principal / months else {
         val factor = Math.pow(1.0 + annualRate, months.toDouble())
         principal * annualRate * factor / (factor - 1.0)
     }
-    val rent = monthlyRent.toDoubleOrNull() ?: 0.0
+    val rent = monthlyRent.toDoubleOrNull()?.takeIf { it >= 0.0 } ?: 0.0
     val price = principal
-    val commissionRate = (commission.toDoubleOrNull() ?: 0.0) / 100.0
+    val commissionValue = commission.toDoubleOrNull()?.takeIf { it in 0.0..100.0 } ?: 0.0
+    val commissionRate = commissionValue / 100.0
     val commissionBase = price * commissionRate
     val commissionTotal = commissionBase * if (vat) 1.15 else 1.0
+    val transferDuty = if (saleSubjectToVat) 0.0 else calculateTransferDuty(price)
     val money = { value: Double -> "R " + "%,.2f".format(java.util.Locale("en", "ZA"), value) }
+    val uriHandler = LocalUriHandler.current
 
     Header()
     LazyColumn {
@@ -801,7 +816,7 @@ private fun ToolsScreen() {
             Column(Modifier.padding(horizontal = 20.dp)) {
                 Text("Choose a calculator", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
-                val options = listOf("Bond repayment", "Commission", "Rental yield", "Seller proceeds")
+                val options = listOf("Bond repayment", "Commission", "Rental yield", "Seller proceeds", "Transfer duty")
                 options.chunked(2).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         row.forEach { option ->
@@ -812,6 +827,7 @@ private fun ToolsScreen() {
                                 color = if (active) Color.White else MainText, fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold)
                         }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(8.dp))
                 }
@@ -829,8 +845,11 @@ private fun ToolsScreen() {
                     "Bond repayment" -> {
                         CalculatorInput("Loan amount (R)", amount) { amount = it }
                         CalculatorInput("Annual interest rate (%)", rate) { rate = it }
-                        CalculatorInput("Loan term (years)", years) { years = it }
-                        ResultPanel("Estimated monthly repayment", money(bondPayment))
+                        CalculatorInput("Loan term (years, 1–50)", years) { years = it }
+                        if (annualRateValue == null || yearsValue == 0) {
+                            Text("Enter an interest rate from 0–100% and a loan term from 1–50 years.", color = Color(0xFFB77A22), fontSize = 10.sp)
+                        }
+                        ResultPanel("Estimated monthly repayment", if (months == 0) "Enter a valid loan term" else money(bondPayment))
                         Text("Excludes bank fees, insurance, rates and other ownership costs. Actual lender terms may differ.",
                             color = Muted, fontSize = 10.sp)
                     }
@@ -843,23 +862,40 @@ private fun ToolsScreen() {
                         }
                         ResultPanel("Commission amount", money(commissionBase))
                         ResultPanel("Total including VAT", money(commissionTotal))
+                        Text("Confirm the agreed commission rate and applicable VAT treatment with the parties.", color = Muted, fontSize = 10.sp)
                     }
                     "Rental yield" -> {
                         CalculatorInput("Property purchase value (R)", amount) { amount = it }
                         CalculatorInput("Monthly rental income (R)", monthlyRent) { monthlyRent = it }
                         val grossYield = if (price > 0) rent * 12 / price * 100 else 0.0
-                        ResultPanel("Gross annual rental yield", "%.2f%%".format(java.util.Locale.US, grossYield))
+                        ResultPanel("Gross annual rental yield", if (price <= 0) "Enter a purchase value" else "%.2f%%".format(java.util.Locale.US, grossYield))
                         Text("Gross yield excludes vacancies, levies, rates, maintenance, management fees and finance costs.",
                             color = Muted, fontSize = 10.sp)
                     }
-                    else -> {
+                    "Seller proceeds" -> {
                         CalculatorInput("Expected sale price (R)", amount) { amount = it }
                         CalculatorInput("Selling costs / bond settlement (R)", monthlyRent) { monthlyRent = it }
                         CalculatorInput("Commission rate (%)", commission) { commission = it }
-                        val costs = (monthlyRent.toDoubleOrNull() ?: 0.0) + commissionTotal
+                        val costs = rent + commissionTotal
                         ResultPanel("Estimated proceeds before other costs", money(price - costs))
-                        Text("Commission VAT setting above applies here. Excludes any tax, cancellation fees and other settlement adjustments.",
+                        Text("Commission VAT setting above applies here. Excludes tax, cancellation fees and other settlement adjustments.",
                             color = Muted, fontSize = 10.sp)
+                    }
+                    else -> {
+                        CalculatorInput("Property value / consideration (R)", amount) { amount = it }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = saleSubjectToVat, onCheckedChange = { saleSubjectToVat = it })
+                            Text("Sale is subject to VAT", color = MainText, fontSize = 12.sp)
+                        }
+                        ResultPanel("Estimated transfer duty", money(transferDuty))
+                        Text(
+                            if (saleSubjectToVat) "A transaction subject to VAT is generally exempt from transfer duty. Confirm that the transaction qualifies before relying on this estimate."
+                            else "Uses SARS progressive rates for acquisitions on or after 1 April 2025. Rates and thresholds must be checked for the agreement date.",
+                            color = Muted, fontSize = 10.sp, lineHeight = 15.sp
+                        )
+                        TextButton(onClick = { uriHandler.openUri("https://www.sars.gov.za/tax-rates/transfer-duty/") }) {
+                            Text("View official SARS rates")
+                        }
                     }
                 }
             }
@@ -867,7 +903,7 @@ private fun ToolsScreen() {
         item {
             Column(Modifier.padding(20.dp)) {
                 Text("Important", color = MainText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Text("These are indicative calculations, not financial, tax or legal advice. Transfer duty and conveyancing estimates will be added only after the applicable official SARS schedule and fee basis have been verified and dated.",
+                Text("These are indicative calculations, not financial, tax or legal advice. Transfer duty depends on the acquisition date, consideration or fair value and transaction-specific exemptions. Conveyancing fees and other costs are not included.",
                     color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
             }
         }
