@@ -28,15 +28,23 @@ class ExampleConnector:
 
 
 class FakeRepository:
-    def __init__(self):
+    def __init__(self, *, registered=True, persistence_state="created"):
         self.finished = []
         self.versions = 0
+        self.registered = registered
+        self.persistence_state = persistence_state
+
+    def source_exists(self, source_id):
+        return self.registered
 
     def start_run(self, source_id):
         return "run-1"
 
     def upsert_resource(self, source_id, resource):
-        return resource.external_id, resource.external_id == "new"
+        state = self.persistence_state
+        if state == "created" and resource.external_id != "new":
+            state = "updated"
+        return resource.external_id, state
 
     def record_version(self, resource_id, run_id, resource):
         self.versions += 1
@@ -73,6 +81,31 @@ def test_runner_records_success_and_deduplicates_provider_ids():
     assert result.records_skipped == 1
     assert result.versions_created == 1
     assert repository.finished[0][1]["status"] == "succeeded"
+
+
+def test_runner_counts_unchanged_resources_as_skipped():
+    registry = ConnectorRegistry()
+    registry.register(ExampleConnector([resource()]))
+    repository = FakeRepository(persistence_state="unchanged")
+
+    with SafeHttpClient({"data.example.gov.za"}) as client:
+        result = ConnectorRunner(registry, repository, client).run("example")
+
+    assert result.records_created == 0
+    assert result.records_updated == 0
+    assert result.records_skipped == 1
+
+
+def test_runner_refuses_to_start_for_unregistered_source():
+    registry = ConnectorRegistry()
+    registry.register(ExampleConnector([]))
+    repository = FakeRepository(registered=False)
+
+    with SafeHttpClient({"data.example.gov.za"}) as client:
+        with pytest.raises(ConnectorRunFailed, match="not registered"):
+            ConnectorRunner(registry, repository, client).run("example")
+
+    assert repository.finished == []
 
 
 def test_runner_marks_run_failed_without_leaking_provider_error():
