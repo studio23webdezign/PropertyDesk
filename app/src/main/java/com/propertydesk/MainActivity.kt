@@ -80,6 +80,12 @@ private fun PropertyDeskApp() {
             })
         }
     }
+    val catalogue by database.resourceDao().observeAll().collectAsState(initial = emptyList())
+    val directoryResources = remember(catalogue) {
+        if (catalogue.isEmpty()) resources else catalogue.map { entry ->
+            Resource(entry.title, entry.organisation, entry.category, entry.description)
+        }
+    }
     val scope = rememberCoroutineScope()
     val saved by context.propertyDeskStore.data
         .map { preferences -> preferences[SavedResourcesKey] ?: emptySet() }
@@ -115,10 +121,10 @@ private fun PropertyDeskApp() {
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
                 when (selected) {
-                    Destination.Home -> HomeScreen(search, { search = it; if (it.isNotBlank()) selected = Destination.Explore }, saved, updateSaved, { selected = Destination.Tools }, { selected = Destination.Explore })
-                    Destination.Explore -> ExploreScreen(search, { search = it }, saved, updateSaved)
+                    Destination.Home -> HomeScreen(search, { search = it; if (it.isNotBlank()) selected = Destination.Explore }, saved, updateSaved, directoryResources, { selected = Destination.Tools }, { selected = Destination.Explore })
+                    Destination.Explore -> ExploreScreen(search, { search = it }, saved, updateSaved, directoryResources)
                     Destination.Tools -> ToolsScreen()
-                    Destination.Saved -> SavedScreen(saved, updateSaved)
+                    Destination.Saved -> SavedScreen(saved, updateSaved, directoryResources)
                     Destination.More -> MoreScreen()
                 }
             }
@@ -248,7 +254,7 @@ private fun ResourceCard(resource: Resource, isSaved: Boolean, onSave: () -> Uni
 }
 
 @Composable
-private fun HomeScreen(search: String, onSearch: (String) -> Unit, saved: Set<String>, onSaved: (Set<String>) -> Unit, onTools: () -> Unit, onExplore: () -> Unit) {
+private fun HomeScreen(search: String, onSearch: (String) -> Unit, saved: Set<String>, onSaved: (Set<String>) -> Unit, directoryResources: List<Resource>, onTools: () -> Unit, onExplore: () -> Unit) {
     Header("SOUTH AFRICAN PROPERTY RESEARCH")
     LazyColumn(Modifier.fillMaxSize()) {
         item {
@@ -297,7 +303,7 @@ private fun HomeScreen(search: String, onSearch: (String) -> Unit, saved: Set<St
             }
         }
         item { SectionHeading("Featured resources") }
-        items(resources.take(3)) { resource ->
+        items(directoryResources.take(3)) { resource ->
             ResourceCard(resource, resource.title in saved, {
                 onSaved(if (resource.title in saved) saved - resource.title else saved + resource.title)
             })
@@ -326,13 +332,13 @@ private fun ToolPill(title: String, icon: ImageVector, modifier: Modifier = Modi
 }
 
 @Composable
-private fun ExploreScreen(search: String, onSearch: (String) -> Unit, saved: Set<String>, onSaved: (Set<String>) -> Unit) {
+private fun ExploreScreen(search: String, onSearch: (String) -> Unit, saved: Set<String>, onSaved: (Set<String>) -> Unit, directoryResources: List<Resource>) {
     Header()
     Column {
         ScreenTitle("Explore", "Browse South African property resources")
         SearchField(search, onSearch)
         LazyColumn(Modifier.fillMaxSize().padding(top = 10.dp)) {
-            items(resources.filter { search.isBlank() || (it.title + it.organisation + it.category).contains(search, true) }) { resource ->
+            items(directoryResources.filter { search.isBlank() || (it.title + it.organisation + it.category).contains(search, true) }) { resource ->
                 ResourceCard(resource, resource.title in saved, {
                     onSaved(if (resource.title in saved) saved - resource.title else saved + resource.title)
                 })
@@ -477,7 +483,7 @@ private fun ResultPanel(label: String, value: String) {
 }
 
 @Composable
-private fun SavedScreen(saved: Set<String>, onSaved: (Set<String>) -> Unit) {
+private fun SavedScreen(saved: Set<String>, onSaved: (Set<String>) -> Unit, directoryResources: List<Resource>) {
     Header()
     Column {
         ScreenTitle("Saved", "Your bookmarked resources on this device")
@@ -489,7 +495,7 @@ private fun SavedScreen(saved: Set<String>, onSaved: (Set<String>) -> Unit) {
                 Text("Bookmark resources to keep them close at hand.", color = Muted, fontSize = 12.sp)
             }
         } else {
-            resources.filter { it.title in saved }.forEach { resource ->
+            directoryResources.filter { it.title in saved }.forEach { resource ->
                 ResourceCard(resource, true, { onSaved(saved - resource.title) })
             }
         }
