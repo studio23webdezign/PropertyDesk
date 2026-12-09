@@ -1132,7 +1132,7 @@ private fun ResourceLibraryScreen(
         val categoryMatch = selectedCategory == "All categories" || resource.category == selectedCategory
         val access = resource.accessType.uppercase()
         val accessMatch = when (selectedAccess) {
-            "Free access" -> access.contains("FREE") || access.contains("PUBLIC")
+            "Free access" -> access.contains("FREE")
             "Paid / fees" -> access.contains("PAID") || access.contains("FEE")
             "Registration" -> access.contains("REGISTRATION")
             "Request from authority" -> access.contains("REQUEST")
