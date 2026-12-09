@@ -34,7 +34,7 @@ class FakeRepository:
         self.registered = registered
         self.persistence_state = persistence_state
 
-    def source_exists(self, source_id):
+    def source_is_runnable(self, source_id):
         return self.registered
 
     def start_run(self, source_id):
@@ -102,7 +102,7 @@ def test_runner_refuses_to_start_for_unregistered_source():
     repository = FakeRepository(registered=False)
 
     with SafeHttpClient({"data.example.gov.za"}) as client:
-        with pytest.raises(ConnectorRunFailed, match="not registered"):
+        with pytest.raises(ConnectorRunFailed, match="not approved"):
             ConnectorRunner(registry, repository, client).run("example")
 
     assert repository.finished == []
