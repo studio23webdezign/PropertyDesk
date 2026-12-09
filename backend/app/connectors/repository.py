@@ -105,7 +105,11 @@ class SupabaseConnectorRepository:
 
         if existing:
             resource_id = str(existing["id"])
-            changed = any(existing.get(key) != value for key, value in payload.items() if key != "retrieved_at")
+            changed = any(
+                existing.get(key) != value
+                for key, value in payload.items()
+                if key != "retrieved_at"
+            )
             if changed:
                 self._request(
                     "PATCH",
@@ -153,10 +157,17 @@ class SupabaseConnectorRepository:
     def _upsert_document(
         self, resource_id: str, resource: ConnectorResource, retrieved_at: str
     ) -> None:
+        # pd_documents is intentionally one-to-many: a resource may expose multiple
+        # documents. Match by both parent resource and canonical document URL.
         existing = self._request(
             "GET",
             "pd_documents",
-            params={"select": "id", "resource_id": f"eq.{resource_id}", "limit": "1"},
+            params={
+                "select": "id",
+                "resource_id": f"eq.{resource_id}",
+                "document_url": f"eq.{resource.source_url}",
+                "limit": "1",
+            },
         )
         payload = {
             "title": resource.title,
