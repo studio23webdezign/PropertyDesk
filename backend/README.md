@@ -22,7 +22,7 @@ source .venv/bin/activate
 python -m pip install -e ".[dev]"
 export SUPABASE_URL="https://YOUR_PROJECT_REF.supabase.co"
 export SUPABASE_SERVICE_ROLE_KEY="YOUR_SERVER_ONLY_SERVICE_ROLE_KEY"
-export PROPERTYDESK_ADMIN_TOKEN="A_LONG_RANDOM_ADMIN_TOKEN"
+export PROPERTYDESK_ADMIN_TOKEN="A_RANDOM_SECRET_WITH_AT_LEAST_32_CHARACTERS"
 uvicorn app.main:app --reload
 ```
 
