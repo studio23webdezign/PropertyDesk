@@ -1,14 +1,15 @@
 # PropertyDesk API
 
-The unified backend for the PropertyDesk Android application. Source connectors will retrieve permitted public information from official providers, normalise it, retain provenance and access conditions, and expose it through stable API contracts.
+The unified backend for the PropertyDesk Android application. Independent source connectors will retrieve permitted information from official providers, normalise it, retain provenance and access conditions, and expose it through stable API contracts.
 
 ## Sprint 6 foundation
 
 - FastAPI application with versioned routes under `/api/v1`.
-- Health endpoint for deployment checks.
-- Source registry endpoint. It returns an empty collection until a connector is implemented and registered; no placeholder sources are presented as live.
-- Connector protocol and registry with duplicate-ID protection.
-- Automated API contract tests.
+- Supabase PostgreSQL schema for sources, resources, documents, versions, retrieval runs and geographic coverage.
+- Server-side Supabase REST adapter; privileged key is read only from server environment variables.
+- Source listing and resource search endpoints backed by the database.
+- Independent connector protocol and registry.
+- Automated API and database-adapter tests.
 
 ## Run locally
 
@@ -19,32 +20,44 @@ cd backend
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -e ".[dev]"
+export SUPABASE_URL="https://YOUR_PROJECT_REF.supabase.co"
+export SUPABASE_SERVICE_ROLE_KEY="YOUR_SERVER_ONLY_SERVICE_ROLE_KEY"
 uvicorn app.main:app --reload
 ```
 
+Never commit real credentials. Configure the same variables as encrypted environment variables in the backend hosting service. Do not put the service-role key in the Android application.
+
 OpenAPI documentation is available at `/docs`.
 
-## Endpoints
+## API endpoints
 
-- `GET /api/v1/health` — service health.
-- `GET /api/v1/sources` — registered source metadata.
+- `GET /api/v1/health` — liveness check; does not require the database.
+- `GET /api/v1/sources` — persisted source records.
+- `GET /api/v1/resources?q=sectional%20titles` — full-text resource search.
+- `GET /api/v1/resources?category=Legislation&limit=20&offset=0` — category filter and pagination.
 
-## Data and security rules
+Resource search accepts `q`, `category`, `limit` (1–100) and `offset`. The backend sanitises search text before passing it to PostgREST.
 
-- Do not put provider credentials, Supabase service-role keys, or other secrets in the Android app or source control.
-- A connector must respect provider terms, robots/access controls, rate limits, copyright and personal-information requirements.
-- Store source URL, retrieval timestamp, verification status, access classification and reuse restrictions with each record.
-- Retrieval time is not the same as verification time.
-- Do not expose private property-owner information.
-- Paid or authenticated provider services remain subject to the provider's access requirements.
-- No connector is considered live until it has been implemented, tested against its source and explicitly registered.
+If the database is not configured or cannot be reached, data endpoints return a generic 503 response without leaking credentials or internal connection details. The health endpoint remains available.
 
-## Planned next steps
+## Database security
 
-1. Add persistent source/resource models and migrations.
-2. Add database configuration using environment variables.
-3. Implement the first official-government connector after source and reuse-policy review.
-4. Add search and resource endpoints backed by stored records.
-5. Add scheduled refresh and change detection.
+- The dedicated Supabase project is managed independently from other projects.
+- All seven PropertyDesk catalogue tables have Row Level Security enabled.
+- Direct table privileges are revoked from `anon` and `authenticated`.
+- Table privileges are granted to `service_role` for server-side backend use only.
+- The timestamp trigger function cannot be executed by `anon` or `authenticated`.
+- No real project key is stored in source control.
+- No public connector data is seeded until its source, access conditions and reuse rules have been reviewed.
 
-Database integration is intentionally not enabled in this foundation commit. The API starts without credentials or paid services.
+## Data integrity rules
+
+Every resource should retain its original source URL, access classification, reuse permission, retrieval timestamp, verification timestamp, geographic scope and source attribution. Retrieval time is not the same as verification time. Private property-owner information and restricted services are out of scope.
+
+## Next steps
+
+1. Add connector implementations and source-specific tests.
+2. Add integration tests against a controlled database test fixture.
+3. Configure Render environment variables and deploy the API.
+4. Verify the deployed health endpoint and database-backed routes.
+5. Implement the first official source connector after access and reuse review.
