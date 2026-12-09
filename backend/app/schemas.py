@@ -1,7 +1,8 @@
 from datetime import datetime
 from typing import Literal
+from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class HealthResponse(BaseModel):
@@ -27,6 +28,80 @@ class SourceSummary(BaseModel):
     status: Literal["planned", "preview", "active", "degraded", "disabled"]
     last_checked_at: datetime | None = None
     last_verified_at: datetime | None = None
+
+
+class SourceRegistrationRequest(BaseModel):
+    """Metadata-only onboarding. It never enables or verifies a connector."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_id: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{1,62}$")
+    name: str = Field(min_length=2, max_length=160)
+    category: str = Field(min_length=2, max_length=80)
+    base_url: str = Field(min_length=12, max_length=2048)
+    access_mode: Literal[
+        "official_api",
+        "public_download",
+        "public_web",
+        "authenticated",
+        "paid",
+        "manual_reference",
+    ]
+    terms_url: str | None = Field(default=None, max_length=2048)
+    attribution_text: str | None = Field(default=None, max_length=500)
+    allowed_domains: list[str] = Field(min_length=1, max_length=20)
+    minimum_request_interval_seconds: int = Field(default=3600, ge=0, le=86400)
+
+    @field_validator("base_url", "terms_url")
+    @classmethod
+    def validate_https_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        parsed = urlsplit(value)
+        if (
+            parsed.scheme != "https"
+            or not parsed.hostname
+            or parsed.username
+            or parsed.password
+            or parsed.port not in (None, 443)
+        ):
+            raise ValueError("URLs must use HTTPS and must not contain credentials or custom ports.")
+        return value
+
+    @field_validator("allowed_domains")
+    @classmethod
+    def validate_domains(cls, values: list[str]) -> list[str]:
+        cleaned = []
+        for value in values:
+            domain = value.strip().lower().rstrip(".")
+            if (
+                not domain
+                or "*" in domain
+                or "/" in domain
+                or ":" in domain
+                or "@" in domain
+                or domain.startswith(".")
+                or domain.endswith(".")
+            ):
+                raise ValueError("Allowed domains must be exact hostnames; wildcards are not permitted.")
+            labels = domain.split(".")
+            if len(labels) < 2 or any(
+                not label or len(label) > 63
+                or not label[0].isalnum() or not label[-1].isalnum()
+                or any(not (char.isalnum() or char == "-") for char in label)
+                for label in labels
+            ):
+                raise ValueError("Each allowed domain must be a valid hostname.")
+            if domain not in cleaned:
+                cleaned.append(domain)
+        return cleaned
+
+    @model_validator(mode="after")
+    def base_host_must_be_allow_listed(self):
+        hostname = urlsplit(self.base_url).hostname
+        if hostname is None or hostname.lower().rstrip(".") not in self.allowed_domains:
+            raise ValueError("The base URL hostname must appear in allowed_domains.")
+        return self
 
 
 class SourceListResponse(BaseModel):
