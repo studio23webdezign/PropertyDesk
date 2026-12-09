@@ -96,10 +96,10 @@ private fun PropertyDeskApp() {
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
                 when (selected) {
-                    Destination.Home -> HomeScreen(search, { search = it }, saved, updateSaved, { selected = Destination.Tools })
-                    Destination.Explore -> ExploreScreen(search, { search = it }, saved, { saved = it })
+                    Destination.Home -> HomeScreen(search, { search = it }, saved, updateSaved, { selected = Destination.Tools }, { selected = Destination.Explore })
+                    Destination.Explore -> ExploreScreen(search, { search = it }, saved, updateSaved)
                     Destination.Tools -> ToolsScreen()
-                    Destination.Saved -> SavedScreen(saved, { saved = it })
+                    Destination.Saved -> SavedScreen(saved, updateSaved)
                     Destination.More -> MoreScreen()
                 }
             }
@@ -206,7 +206,7 @@ private fun ResourceCard(resource: Resource, isSaved: Boolean, onSave: () -> Uni
 }
 
 @Composable
-private fun HomeScreen(search: String, onSearch: (String) -> Unit, saved: Set<String>, onSaved: (Set<String>) -> Unit, onTools: () -> Unit) {
+private fun HomeScreen(search: String, onSearch: (String) -> Unit, saved: Set<String>, onSaved: (Set<String>) -> Unit, onTools: () -> Unit, onExplore: () -> Unit) {
     Header("SOUTH AFRICAN PROPERTY RESEARCH")
     LazyColumn(Modifier.fillMaxSize()) {
         item {
@@ -218,7 +218,7 @@ private fun HomeScreen(search: String, onSearch: (String) -> Unit, saved: Set<St
             }
             Spacer(Modifier.height(19.dp))
             SearchField(search, onSearch)
-            SectionHeading("Quick access", "View all") { }
+            SectionHeading("Quick access", "View all") { onExplore() }
         }
         item {
             val quick = listOf(
@@ -247,7 +247,7 @@ private fun HomeScreen(search: String, onSearch: (String) -> Unit, saved: Set<St
             SectionHeading("Property tools")
             Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ToolPill("Bond calculator", Icons.Outlined.Calculate, Modifier.weight(1f), onTools)
-                ToolPill("Transfer duty", Icons.Outlined.ReceiptLong, Modifier.weight(1f), onTools)
+                ToolPill("Rental yield", Icons.Outlined.HomeWork, Modifier.weight(1f), onTools)
             }
             Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ToolPill("Commission", Icons.Outlined.Percent, Modifier.weight(1f), onTools)
