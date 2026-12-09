@@ -24,7 +24,7 @@ def payload():
 
 
 def test_source_registration_requires_admin_token(monkeypatch):
-    monkeypatch.setenv("PROPERTYDESK_ADMIN_TOKEN", "test-admin-token")
+    monkeypatch.setenv("PROPERTYDESK_ADMIN_TOKEN", "test-admin-token-32-characters-minimum")
     response = client.post("/api/v1/admin/sources", json=payload())
 
     assert response.status_code == 401
@@ -35,14 +35,14 @@ def test_source_registration_is_disabled_without_admin_token(monkeypatch):
     response = client.post(
         "/api/v1/admin/sources",
         json=payload(),
-        headers={"Authorization": "Bearer test-admin-token"},
+        headers={"Authorization": "Bearer test-admin-token-32-characters-minimum"},
     )
 
     assert response.status_code == 503
 
 
 def test_source_registration_creates_planned_catalogue_entry(monkeypatch):
-    monkeypatch.setenv("PROPERTYDESK_ADMIN_TOKEN", "test-admin-token")
+    monkeypatch.setenv("PROPERTYDESK_ADMIN_TOKEN", "test-admin-token-32-characters-minimum")
     captured = {}
 
     def create_source(source):
@@ -61,7 +61,7 @@ def test_source_registration_creates_planned_catalogue_entry(monkeypatch):
     response = client.post(
         "/api/v1/admin/sources",
         json=payload(),
-        headers={"Authorization": "Bearer test-admin-token"},
+        headers={"Authorization": "Bearer test-admin-token-32-characters-minimum"},
     )
 
     assert response.status_code == 201
@@ -71,7 +71,7 @@ def test_source_registration_creates_planned_catalogue_entry(monkeypatch):
 
 
 def test_source_registration_maps_duplicate_identifier_to_conflict(monkeypatch):
-    monkeypatch.setenv("PROPERTYDESK_ADMIN_TOKEN", "test-admin-token")
+    monkeypatch.setenv("PROPERTYDESK_ADMIN_TOKEN", "test-admin-token-32-characters-minimum")
 
     def duplicate(_source):
         raise DatabaseConflict("duplicate")
@@ -80,14 +80,14 @@ def test_source_registration_maps_duplicate_identifier_to_conflict(monkeypatch):
     response = client.post(
         "/api/v1/admin/sources",
         json=payload(),
-        headers={"Authorization": "Bearer test-admin-token"},
+        headers={"Authorization": "Bearer test-admin-token-32-characters-minimum"},
     )
 
     assert response.status_code == 409
 
 
 def test_source_registration_returns_safe_database_error(monkeypatch):
-    monkeypatch.setenv("PROPERTYDESK_ADMIN_TOKEN", "test-admin-token")
+    monkeypatch.setenv("PROPERTYDESK_ADMIN_TOKEN", "test-admin-token-32-characters-minimum")
 
     def unavailable(_source):
         raise DatabaseUnavailable("private database detail")
@@ -96,7 +96,7 @@ def test_source_registration_returns_safe_database_error(monkeypatch):
     response = client.post(
         "/api/v1/admin/sources",
         json=payload(),
-        headers={"Authorization": "Bearer test-admin-token"},
+        headers={"Authorization": "Bearer test-admin-token-32-characters-minimum"},
     )
 
     assert response.status_code == 503
