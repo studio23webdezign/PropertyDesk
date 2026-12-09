@@ -16,6 +16,9 @@ class ConnectorResource:
     download_permitted: bool = False
     description: str | None = None
     access_notes: str | None = None
+    content_hash: str | None = None
+    source_etag: str | None = None
+    source_last_modified: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
