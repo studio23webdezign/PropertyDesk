@@ -180,10 +180,11 @@ private val resources = listOf(
 )
 
 @Composable
-private fun ResourceCard(resource: Resource, isSaved: Boolean, onSave: () -> Unit, onOpen: () -> Unit = {}) {
+private fun ResourceCard(resource: Resource, isSaved: Boolean, onSave: () -> Unit) {
+    var showDetails by remember(resource.title) { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 5.dp)
-            .background(Color.White, RoundedCornerShape(12.dp)).clickable { onOpen() }.padding(15.dp),
+            .background(Color.White, RoundedCornerShape(12.dp)).clickable { showDetails = true }.padding(15.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(42.dp).background(Color(0xFFF1F3F6), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
@@ -195,13 +196,35 @@ private fun ResourceCard(resource: Resource, isSaved: Boolean, onSave: () -> Uni
             Spacer(Modifier.height(3.dp))
             Text(resource.organisation, color = Muted, fontSize = 11.sp, maxLines = 2)
             Spacer(Modifier.height(5.dp))
-            Text(resource.category.uppercase(), color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(resource.category.uppercase(), color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+                Spacer(Modifier.width(7.dp))
+                Text("PREVIEW", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            }
         }
         IconButton(onClick = onSave) {
             Icon(if (isSaved) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
                 contentDescription = if (isSaved) "Remove bookmark" else "Save resource",
                 tint = if (isSaved) Gold else Muted)
         }
+    }
+    if (showDetails) {
+        AlertDialog(
+            onDismissRequest = { showDetails = false },
+            title = { Text(resource.title, color = Navy, fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text(resource.organisation, color = Muted, fontSize = 12.sp)
+                    Spacer(Modifier.height(10.dp))
+                    Text(resource.description, color = MainText, fontSize = 13.sp)
+                    Spacer(Modifier.height(12.dp))
+                    Text("PREVIEW RESOURCE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(4.dp))
+                    Text("This directory entry is a prototype placeholder. Its official source URL and verification date must be confirmed before it is presented as a live resource.", color = Muted, fontSize = 11.sp)
+                }
+            },
+            confirmButton = { TextButton(onClick = { showDetails = false }) { Text("Close") } }
+        )
     }
 }
 
