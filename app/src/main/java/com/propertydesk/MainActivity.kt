@@ -360,7 +360,7 @@ private val resources = listOf(
         "eThekwini Municipality",
         "Cadastral & survey",
         "Municipal GIS entry point for property and spatial information. Use the viewer to inspect available municipal map layers; verify critical information with the responsible municipal department.",
-        "https://gis.durban.gov.za/gis_Website/internetsite/",
+        "https://gis.durban.gov.za/cmv-cgis/viewer/?config=cgisPublicViewer",
         "PUBLIC VIEWER; DATA USE AND ACCURACY LIMITATIONS APPLY",
         "ETHEKWINI MUNICIPALITY, KWAZULU-NATAL",
         "PREVIEW",
@@ -421,6 +421,23 @@ private val resources = listOf(
         null,
         "https://gis.george.gov.za/portal/home/",
         "WEB GIS VIEWER",
+        false
+    ),
+    Resource(
+        "eThekwini Development Planning and Environment Portal",
+        "eThekwini Municipality",
+        "Zoning & town planning",
+        "Official municipal self-service portal for Development Planning and Environment applications, including Land Use Management submissions and address-based property lookup.",
+        "https://eservices.durban.gov.za/DPEM/",
+        "ONLINE SERVICE; SIGN-IN OR APPLICATION REQUIREMENTS MAY APPLY",
+        "ETHEKWINI MUNICIPALITY, KWAZULU-NATAL",
+        "PREVIEW",
+        null,
+        "This is an application and service portal, not a public zoning certificate or guarantee that every planning record is downloadable. Follow the municipality's application process for official decisions.",
+        null,
+        null,
+        "https://eservices.durban.gov.za/DPEM/",
+        "WEB SERVICE PORTAL",
         false
     ),
     Resource(
