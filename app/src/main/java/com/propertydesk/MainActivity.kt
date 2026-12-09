@@ -300,20 +300,20 @@ private val resources = listOf(
         false
     ),
     Resource(
-        "KwaDukuza General Valuation Roll 2026",
+        "KwaDukuza GV2026 portal and user guide",
         "KwaDukuza Local Municipality",
         "Municipal information",
-        "Official public valuation portal for the General Valuation Roll 2026. Search access is provided through the municipality's valuation service.",
+        "Official public valuation portal for the General Valuation Roll 2026, with a public PDF user guide explaining how to search and view valuation information.",
         "https://publicportal.evaluations.co.za/KDMeServices/",
         "ONLINE VIEWING; REGISTRATION FOR OBJECTIONS; REUSE RESTRICTED",
         "KWADUKUZA MUNICIPALITY",
         "PREVIEW",
         null,
         "The portal says property searches can be made without registering, but registration is required to lodge an objection. Its terms prohibit copying, redistribution or commercial reuse without council consent. PropertyDesk links out and does not reproduce the roll.",
-        null,
+        "https://publicportal.evaluations.co.za/KDMeServices/Help/Public/UserManualPublic.pdf",
         null,
         "https://publicportal.evaluations.co.za/KDMeServices/",
-        "WEB PORTAL",
+        "PDF USER GUIDE + WEB PORTAL",
         false
     ),
     Resource(
