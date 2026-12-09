@@ -1,4 +1,5 @@
 from datetime import datetime
+from ipaddress import ip_address
 from typing import Literal
 from urllib.parse import urlsplit
 
@@ -84,6 +85,12 @@ class SourceRegistrationRequest(BaseModel):
                 or domain.endswith(".")
             ):
                 raise ValueError("Allowed domains must be exact hostnames; wildcards are not permitted.")
+            try:
+                ip_address(domain)
+            except ValueError:
+                pass
+            else:
+                raise ValueError("Allowed domains must be hostnames, not IP addresses.")
             labels = domain.split(".")
             if len(labels) < 2 or any(
                 not label or len(label) > 63
