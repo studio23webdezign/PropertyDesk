@@ -31,14 +31,31 @@ def configure_repository(monkeypatch, handler):
     monkeypatch.setattr(httpx, "request", handler)
 
 
-def test_source_exists_checks_catalogue_registration(monkeypatch):
+def test_source_is_runnable_requires_approved_catalogue_status(monkeypatch):
     def handler(method, url, **kwargs):
         assert method == "GET"
         assert url.endswith("/pd_sources")
-        return response(method, url, [{"source_id": "example"}])
+        assert kwargs["params"]["select"] == "status"
+        return response(method, url, [{"status": "preview"}])
 
     configure_repository(monkeypatch, handler)
-    assert SupabaseConnectorRepository().source_exists("example") is True
+    assert SupabaseConnectorRepository().source_is_runnable("example") is True
+
+
+def test_planned_source_is_not_runnable(monkeypatch):
+    def handler(method, url, **kwargs):
+        return response(method, url, [{"status": "planned"}])
+
+    configure_repository(monkeypatch, handler)
+    assert SupabaseConnectorRepository().source_is_runnable("example") is False
+
+
+def test_missing_source_is_not_runnable(monkeypatch):
+    def handler(method, url, **kwargs):
+        return response(method, url, [])
+
+    configure_repository(monkeypatch, handler)
+    assert SupabaseConnectorRepository().source_is_runnable("missing") is False
 
 
 def test_unchanged_resource_is_not_counted_as_updated_and_keeps_verification(monkeypatch):
