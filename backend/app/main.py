@@ -32,10 +32,10 @@ app = FastAPI(
 
 def _require_admin_token(authorization: str | None) -> None:
     configured_token = os.getenv("PROPERTYDESK_ADMIN_TOKEN", "").strip()
-    if not configured_token:
+    if len(configured_token) < 32:
         raise HTTPException(
             status_code=503,
-            detail="Source administration is not configured.",
+            detail="Source administration is not securely configured.",
         )
     supplied_token = ""
     if authorization and authorization.startswith("Bearer "):
