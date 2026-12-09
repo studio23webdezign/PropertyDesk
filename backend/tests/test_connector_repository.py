@@ -157,7 +157,7 @@ def test_document_metadata_updates_matching_url_without_touching_sibling_documen
             assert kwargs["params"]["document_url"] == f"eq.{resource.source_url}"
             return response(method, url, [{"id": "document-matching-url"}])
         if method == "PATCH":
-            patches.append((kwargs["params"], kwargs["json"]))
+            patches.append((url, kwargs["params"], kwargs["json"]))
             return response(method, url, status=204)
         raise AssertionError(f"Unexpected request: {method} {url}")
 
@@ -167,6 +167,28 @@ def test_document_metadata_updates_matching_url_without_touching_sibling_documen
     assert resource_id == "resource-1"
     assert state == "unchanged"
     assert len(patches) == 2
-    document_patch = next(patch for patch in patches if patch[0].get("id"))
-    assert document_patch[0]["id"] == "eq.document-matching-url"
-    assert document_patch[1]["document_url"] == resource.source_url
+    document_patch = next(patch for patch in patches if patch[0].endswith("/pd_documents"))
+    assert document_patch[1]["id"] == "eq.document-matching-url"
+    assert document_patch[2]["document_url"] == resource.source_url
+
+
+
+def test_new_resource_uses_database_preview_default_without_overwriting_on_conflict(monkeypatch):
+    resource = make_resource()
+    inserted = []
+
+    def handler(method, url, **kwargs):
+        if method == "GET" and url.endswith("/pd_resources"):
+            return response(method, url, [])
+        if method == "POST" and url.endswith("/pd_resources"):
+            inserted.append(kwargs["json"])
+            return response(method, url, [{"id": "resource-created"}], status=201)
+        raise AssertionError(f"Unexpected request: {method} {url}")
+
+    configure_repository(monkeypatch, handler)
+    resource_id, state = SupabaseConnectorRepository().upsert_resource("example", resource)
+
+    assert resource_id == "resource-created"
+    assert state == "created"
+    assert len(inserted) == 1
+    assert "verification_status" not in inserted[0]
