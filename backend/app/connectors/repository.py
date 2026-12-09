@@ -46,6 +46,14 @@ class SupabaseConnectorRepository:
         except (httpx.HTTPError, ValueError) as exc:
             raise db.DatabaseUnavailable("Connector persistence request failed.") from exc
 
+    def source_exists(self, source_id: str) -> bool:
+        rows = self._request(
+            "GET",
+            "pd_sources",
+            params={"select": "source_id", "source_id": f"eq.{source_id}", "limit": "1"},
+        )
+        return isinstance(rows, list) and bool(rows)
+
     def start_run(self, source_id: str) -> str:
         rows = self._request(
             "POST",
@@ -57,21 +65,9 @@ class SupabaseConnectorRepository:
             raise db.DatabaseUnavailable("Could not create connector retrieval run.")
         return str(rows[0]["id"])
 
-    def upsert_resource(self, source_id: str, resource: ConnectorResource) -> tuple[str, bool]:
-        existing = self._request(
-            "GET",
-            "pd_resources",
-            params={
-                "select": "id",
-                "source_id": f"eq.{source_id}",
-                "external_id": f"eq.{resource.external_id}",
-                "limit": "1",
-            },
-        )
-        was_created = not existing
-        payload = {
-            "source_id": source_id,
-            "external_id": resource.external_id,
+    @staticmethod
+    def _resource_payload(resource: ConnectorResource) -> dict[str, Any]:
+        return {
             "title": resource.title,
             "description": resource.description,
             "category": resource.category,
@@ -81,20 +77,108 @@ class SupabaseConnectorRepository:
             "access_notes": resource.access_notes,
             "reuse_permission": resource.reuse_permission,
             "download_permitted": resource.download_permitted,
-            "verification_status": "preview",
             "retrieved_at": datetime.now(timezone.utc).isoformat(),
             "metadata": resource.metadata,
         }
-        rows = self._request(
-            "POST",
+
+    def upsert_resource(
+        self, source_id: str, resource: ConnectorResource
+    ) -> tuple[str, str]:
+        existing_rows = self._request(
+            "GET",
             "pd_resources",
-            params={"on_conflict": "source_id,external_id"},
-            payload=payload,
-            prefer="resolution=merge-duplicates,return=representation",
+            params={
+                "select": (
+                    "id,title,description,category,resource_type,source_url,"
+                    "access_classification,access_notes,reuse_permission,"
+                    "download_permitted,metadata"
+                ),
+                "source_id": f"eq.{source_id}",
+                "external_id": f"eq.{resource.external_id}",
+                "limit": "1",
+            },
         )
-        if not isinstance(rows, list) or not rows or not rows[0].get("id"):
-            raise db.DatabaseUnavailable("Could not persist connector resource.")
-        return str(rows[0]["id"]), was_created
+        payload = self._resource_payload(resource)
+        existing = existing_rows[0] if isinstance(existing_rows, list) and existing_rows else None
+
+        if existing:
+            resource_id = str(existing["id"])
+            changed = any(existing.get(key) != value for key, value in payload.items() if key != "retrieved_at")
+            if changed:
+                self._request(
+                    "PATCH",
+                    "pd_resources",
+                    params={"id": f"eq.{resource_id}"},
+                    payload=payload,
+                    prefer="return=minimal",
+                )
+                state = "updated"
+            else:
+                # Refresh retrieval time without downgrading verification or creating a false update.
+                self._request(
+                    "PATCH",
+                    "pd_resources",
+                    params={"id": f"eq.{resource_id}"},
+                    payload={"retrieved_at": payload["retrieved_at"]},
+                    prefer="return=minimal",
+                )
+                state = "unchanged"
+        else:
+            insert_payload = {
+                **payload,
+                "source_id": source_id,
+                "external_id": resource.external_id,
+                # New resources begin as previews. Existing verification is never overwritten.
+                "verification_status": "preview",
+            }
+            rows = self._request(
+                "POST",
+                "pd_resources",
+                params={"on_conflict": "source_id,external_id"},
+                payload=insert_payload,
+                prefer="resolution=merge-duplicates,return=representation",
+            )
+            if not isinstance(rows, list) or not rows or not rows[0].get("id"):
+                raise db.DatabaseUnavailable("Could not persist connector resource.")
+            resource_id = str(rows[0]["id"])
+            state = "created"
+
+        if resource.resource_type == "document":
+            self._upsert_document(resource_id, resource, payload["retrieved_at"])
+
+        return resource_id, state
+
+    def _upsert_document(
+        self, resource_id: str, resource: ConnectorResource, retrieved_at: str
+    ) -> None:
+        existing = self._request(
+            "GET",
+            "pd_documents",
+            params={"select": "id", "resource_id": f"eq.{resource_id}", "limit": "1"},
+        )
+        payload = {
+            "title": resource.title,
+            "document_url": resource.source_url,
+            "access_classification": resource.access_classification,
+            "reuse_permission": resource.reuse_permission,
+            "download_permitted": resource.download_permitted,
+            "retrieved_at": retrieved_at,
+        }
+        if isinstance(existing, list) and existing:
+            self._request(
+                "PATCH",
+                "pd_documents",
+                params={"id": f"eq.{existing[0]['id']}"},
+                payload=payload,
+                prefer="return=minimal",
+            )
+        else:
+            self._request(
+                "POST",
+                "pd_documents",
+                payload={"resource_id": resource_id, **payload},
+                prefer="return=minimal",
+            )
 
     def record_version(self, resource_id: str, run_id: str, resource: ConnectorResource) -> bool:
         if not resource.content_hash:
