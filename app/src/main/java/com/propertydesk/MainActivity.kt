@@ -83,7 +83,7 @@ private fun PropertyDeskApp() {
     val catalogue by database.resourceDao().observeAll().collectAsState(initial = emptyList())
     val directoryResources = remember(catalogue) {
         if (catalogue.isEmpty()) resources else catalogue.map { entry ->
-            Resource(entry.title, entry.organisation, entry.category, entry.description)
+            Resource(entry.title, entry.organisation, entry.category, entry.description, entry.sourceUrl, entry.accessType, entry.coverage, entry.verificationStatus, entry.lastVerifiedAt, entry.caveat)
         }
     }
     val scope = rememberCoroutineScope()
@@ -195,7 +195,18 @@ private fun SectionHeading(title: String, action: String? = null, onAction: (() 
     }
 }
 
-private data class Resource(val title: String, val organisation: String, val category: String, val description: String)
+private data class Resource(
+    val title: String,
+    val organisation: String,
+    val category: String,
+    val description: String,
+    val sourceUrl: String? = null,
+    val accessType: String = "PUBLIC",
+    val coverage: String = "SOUTH_AFRICA",
+    val verificationStatus: String = "PREVIEW",
+    val lastVerifiedAt: String? = null,
+    val caveat: String? = null
+)
 
 private val resources = listOf(
     Resource("Deeds Registry", "Department of Agriculture, Land Reform and Rural Development", "National records", "Official deeds registration information and access guidance."),
@@ -243,13 +254,32 @@ private fun ResourceCard(resource: Resource, isSaved: Boolean, onSave: () -> Uni
                     Spacer(Modifier.height(10.dp))
                     Text(resource.description, color = MainText, fontSize = 13.sp)
                     Spacer(Modifier.height(12.dp))
-                    Text("PREVIEW RESOURCE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(4.dp))
-                    Text("This directory entry is a prototype placeholder. Its official source URL and verification date must be confirmed before it is presented as a live resource.", color = Muted, fontSize = 11.sp)
+                    Text(resource.verificationStatus.replace("_", " "), color = if (resource.verificationStatus == "LIVE") Green else Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(10.dp))
+                    Text("RESOURCE DETAILS", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(6.dp))
+                    MetadataRow("Access", resource.accessType.replace("_", " "))
+                    MetadataRow("Coverage", resource.coverage.replace("_", " "))
+                    MetadataRow("Last verified", resource.lastVerifiedAt ?: "Not yet verified")
+                    MetadataRow("Official source", resource.sourceUrl ?: "Not supplied")
+                    if (!resource.caveat.isNullOrBlank()) {
+                        Spacer(Modifier.height(10.dp))
+                        Text("IMPORTANT NOTE", color = Navy, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(3.dp))
+                        Text(resource.caveat, color = Muted, fontSize = 11.sp)
+                    }
                 }
             },
             confirmButton = { TextButton(onClick = { showDetails = false }) { Text("Close") } }
         )
+    }
+}
+
+@Composable
+private fun MetadataRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
+        Text(label, modifier = Modifier.weight(0.38f), color = Muted, fontSize = 10.sp)
+        Text(value, modifier = Modifier.weight(0.62f), color = MainText, fontSize = 10.sp)
     }
 }
 
