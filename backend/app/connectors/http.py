@@ -74,8 +74,12 @@ class SafeHttpClient:
             raise SourceFetchError("Provider host is not allow-listed.")
         return host
 
+    def validate_url(self, url: str) -> str:
+        """Validate a URL against the configured policy and return its hostname."""
+        return self._validate_url(url)
+
     def get(self, url: str, *, headers: dict[str, str] | None = None) -> FetchResult:
-        self._validate_url(url)
+        self.validate_url(url)
         try:
             with self._client.stream("GET", url, headers=headers) as response:
                 if 300 <= response.status_code < 400 and response.status_code != 304:
