@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -66,19 +67,21 @@ private fun PropertyDeskApp() {
     val database = remember { PropertyDeskDatabaseProvider.get(context) }
     LaunchedEffect(database) {
         val dao = database.resourceDao()
-        if (dao.count() == 0) {
-            dao.upsertAll(resources.map { resource ->
-                ResourceEntity(
-                    id = resource.title.lowercase().replace(" ", "-"),
-                    title = resource.title,
-                    organisation = resource.organisation,
-                    category = resource.category,
-                    description = resource.description,
-                    verificationStatus = "PREVIEW",
-                    caveat = "Prototype directory entry. Confirm the official source URL and verification date before publishing as live."
-                )
-            })
-        }
+        dao.upsertAll(resources.map { resource ->
+            ResourceEntity(
+                id = resource.title.lowercase().replace(" ", "-"),
+                title = resource.title,
+                organisation = resource.organisation,
+                category = resource.category,
+                description = resource.description,
+                sourceUrl = resource.sourceUrl,
+                accessType = resource.accessType,
+                coverage = resource.coverage,
+                verificationStatus = resource.verificationStatus,
+                lastVerifiedAt = resource.lastVerifiedAt,
+                caveat = resource.caveat
+            )
+        })
     }
     val catalogue by database.resourceDao().observeAll().collectAsState(initial = emptyList())
     val directoryResources = remember(catalogue) {
@@ -209,15 +212,72 @@ private data class Resource(
 )
 
 private val resources = listOf(
-    Resource("Deeds Registry", "Department of Agriculture, Land Reform and Rural Development", "National records", "Official deeds registration information and access guidance."),
-    Resource("Chief Surveyor-General", "Department of Agriculture, Land Reform and Rural Development", "Cadastral & survey", "Survey records, diagrams and cadastral information."),
-    Resource("Municipal valuation rolls", "Local municipalities", "Municipal information", "Find municipal valuation roll and property rates resources."),
-    Resource("Spatial Planning & Land Use", "Municipal planning authorities", "Zoning & planning", "Planning schemes, land-use applications and spatial frameworks.")
+    Resource(
+        "Deeds Registry information",
+        "Department of Land Reform and Rural Development",
+        "National records",
+        "Official guidance on requesting registered property information and copies of deeds.",
+        "https://www.gov.za/services/services-residents/place-live/get-deeds-registry-information",
+        "PUBLIC RECORDS; FEES MAY APPLY",
+        "SOUTH AFRICA",
+        "PREVIEW",
+        "2026-12-09",
+        "A record search or document copy may require a request to a deeds office and prescribed fees. This is not an unrestricted free owner-search database."
+    ),
+    Resource(
+        "DeedsWeb subscription",
+        "Office of the Chief Registrar of Deeds",
+        "National records",
+        "Government information about subscriber access to registered deeds data and scanned documents.",
+        "https://www.gov.za/services/services-residents/place-live/subscribe-deedsweb",
+        "PAID SUBSCRIPTION",
+        "SOUTH AFRICA",
+        "PREVIEW",
+        "2026-12-09",
+        "The government page states that registration and prescribed fees apply, including per-transaction charges."
+    ),
+    Resource(
+        "Chief Surveyor-General portal",
+        "Department of Land Reform and Rural Development",
+        "Cadastral & survey",
+        "Official portal for cadastral survey information, scanned images and spatial cadastral data.",
+        "https://csg.dlrrd.gov.za/",
+        "PUBLIC PORTAL; SOME REQUESTS MAY REQUIRE CONTACT",
+        "SOUTH AFRICA",
+        "PREVIEW",
+        "2026-12-09",
+        "The portal directs users to provincial Surveyor-General offices for data requests or missing scanned-image results. Confirm authoritative boundaries with a professional land surveyor."
+    ),
+    Resource(
+        "Municipal valuation rolls",
+        "Office of the Valuer-General",
+        "Municipal information",
+        "Official directory of municipal valuation-roll links for participating municipalities.",
+        "https://ovg.org.za/municipal-valuation-rolls/",
+        "PUBLIC LINKS; MUNICIPALITY-SPECIFIC",
+        "PARTICIPATING MUNICIPALITIES",
+        "PREVIEW",
+        "2026-12-09",
+        "The Office of the Valuer-General warns that some rolls may contain omissions or outdated information. Check the relevant municipality for current records."
+    ),
+    Resource(
+        "Electronic Deeds Registration System (eDRS)",
+        "Department of Land Reform and Rural Development",
+        "National records",
+        "Government e-services portal for electronic deeds registration information and services.",
+        "https://eservices.gov.za/edrs",
+        "LIMITED PUBLIC ACCESS",
+        "SOUTH AFRICA",
+        "PREVIEW",
+        "2026-12-09",
+        "The government announcement dated 1 April 2025 described public portal access as limited and the electronic registration process as being in pilot. Availability and scope may have changed; check the portal."
+    )
 )
 
 @Composable
 private fun ResourceCard(resource: Resource, isSaved: Boolean, onSave: () -> Unit) {
     var showDetails by remember(resource.title) { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 5.dp)
             .background(Color.White, RoundedCornerShape(12.dp)).clickable { showDetails = true }.padding(15.dp),
@@ -270,7 +330,14 @@ private fun ResourceCard(resource: Resource, isSaved: Boolean, onSave: () -> Uni
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showDetails = false }) { Text("Close") } }
+            confirmButton = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (!resource.sourceUrl.isNullOrBlank()) {
+                        TextButton(onClick = { uriHandler.openUri(resource.sourceUrl) }) { Text("Open source") }
+                    }
+                    TextButton(onClick = { showDetails = false }) { Text("Close") }
+                }
+            }
         )
     }
 }
