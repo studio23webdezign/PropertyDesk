@@ -2,6 +2,10 @@ package com.propertydesk
 
 import android.os.Bundle
 import android.content.Context
+import android.app.DownloadManager
+import android.net.Uri
+import android.os.Environment
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -221,6 +225,24 @@ private data class Resource(
     val downloadPermitted: Boolean = false
 )
 
+private fun enqueueDocumentDownload(context: Context, resource: Resource) {
+    val downloadUrl = resource.downloadUrl ?: return
+    val uri = Uri.parse(downloadUrl)
+    val safeName = (uri.lastPathSegment ?: resource.title)
+        .replace(Regex("[^A-Za-z0-9._-]"), "_")
+        .ifBlank { "propertydesk-document" }
+    val request = DownloadManager.Request(uri)
+        .setTitle(resource.title)
+        .setDescription("PropertyDesk document download")
+        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+        .setAllowedOverMetered(true)
+        .setAllowedOverRoaming(false)
+        .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, safeName)
+    val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+    manager.enqueue(request)
+    Toast.makeText(context, "Download started. Check PropertyDesk downloads.", Toast.LENGTH_LONG).show()
+}
+
 private val resources = listOf(
     Resource(
         "Deeds Registry information",
@@ -334,6 +356,7 @@ private val resources = listOf(
 private fun ResourceCard(resource: Resource, isSaved: Boolean, onSave: () -> Unit) {
     var showDetails by remember(resource.title) { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 5.dp)
             .background(Color.White, RoundedCornerShape(12.dp)).clickable { showDetails = true }.padding(15.dp),
@@ -394,7 +417,7 @@ private fun ResourceCard(resource: Resource, isSaved: Boolean, onSave: () -> Uni
                         TextButton(onClick = { uriHandler.openUri(resource.directDocumentUrl) }) { Text("Open document") }
                     }
                     if (resource.downloadPermitted && !resource.downloadUrl.isNullOrBlank()) {
-                        TextButton(onClick = { uriHandler.openUri(resource.downloadUrl) }) { Text("Download document") }
+                        TextButton(onClick = { enqueueDocumentDownload(context, resource) }) { Text("Download document") }
                     }
                     val informationLink = resource.infoUrl ?: resource.sourceUrl
                     if (!informationLink.isNullOrBlank()) {
