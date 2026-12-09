@@ -125,3 +125,12 @@ def test_source_contract_rejects_non_https_or_credential_urls():
 
     with pytest.raises(ValueError):
         SourceRegistrationRequest.model_validate(invalid)
+
+
+def test_source_contract_rejects_ip_literal_allow_list():
+    invalid = payload()
+    invalid["base_url"] = "https://192.0.2.10/data"
+    invalid["allowed_domains"] = ["192.0.2.10"]
+
+    with pytest.raises(ValueError, match="IP addresses"):
+        SourceRegistrationRequest.model_validate(invalid)
