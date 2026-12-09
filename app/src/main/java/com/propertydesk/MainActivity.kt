@@ -265,7 +265,7 @@ private val resources = listOf(
         "Open Data Durban",
         "Legislation & public notices",
         "Search and browse a freely available collection of national and provincial Government Gazettes for public notices and regulatory research.",
-        "https://opendataza.gitbook.io/opendataza/",
+        "https://odza.opendata.durban/opendataza/home",
         "FREE PUBLIC ACCESS",
         "SOUTH AFRICA",
         "PREVIEW",
