@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, "sprint-1/**", "sprint-2/**", "sprint-3/**"]
+    branches: [main, "sprint-1/**", "sprint-2/**", "sprint-3/**", "sprint-4/**"]
   workflow_dispatch:
 
 permissions:
