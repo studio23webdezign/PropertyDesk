@@ -33,9 +33,9 @@ The primary cadastral service exposes addressing, cadastral, town-planning and s
 
 ## Spatial storage decision
 
-The current database has no PostGIS extension enabled and the current `pd_provider_records` table is financial-provider shaped. Do not place geometry payloads in that table.
+The current database has no PostGIS extension installed, but Supabase reports PostGIS 3.3.7 as an available extension and the `extensions` schema exists. The current `pd_provider_records` table is financial-provider shaped. Do not place geometry payloads in that table.
 
-Before feature ingestion, choose and test a dedicated spatial model. Preferred option is PostGIS if enabled on the existing Supabase project and acceptable on its free tier. Fallback is a separate feature table storing validated GeoJSON in JSONB with explicit source SRID, geometry type, feature key, source edit timestamp and provenance. The mobile app should receive simplified geometry or map-service links rather than unbounded raw polygons.
+Migration `0010_spatial_features_postgis.sql` prepares a dedicated `pd_spatial_features` table using PostGIS geometry in WGS84, preserves the provider source SRID and provenance, and adds a GiST spatial index. Apply this migration only after reviewing the PR. Feature ingestion remains disabled until dataset-specific reuse permissions and field-level privacy filters are verified. The mobile app should receive simplified geometry or map-service links rather than unbounded raw polygons.
 
 ## Acceptance criteria
 
