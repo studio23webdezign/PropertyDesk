@@ -1,4 +1,5 @@
 """Postgres-backed durable ingestion job storage."""
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import httpx
@@ -79,24 +80,11 @@ class IngestionJobStore:
 
     def release_for_retry(self, job_id: str, worker_id: str, *, attempts: int, error_code: str) -> None:
         delay = min(30 * (2 ** max(attempts - 1, 0)), 900)
+        available_at = (datetime.now(timezone.utc) + timedelta(seconds=delay)).isoformat()
         self.update(job_id, worker_id, {
             "status": "queued",
-            "available_at": f"{__import__('datetime').datetime.now(__import__('datetime').timezone.utc).isoformat()}",
+            "available_at": available_at,
             "locked_by": None,
             "locked_at": None,
             "last_error": error_code[:120],
         })
-        # Set the retry delay separately so the lease-clearing update remains simple.
-        base_url, key = db._configuration()
-        try:
-            httpx.patch(
-                f"{base_url}/rest/v1/pd_ingestion_jobs",
-                params={"id": f"eq.{job_id}"},
-                json={"available_at": f"now() + interval '{delay} seconds'"},
-                headers={"apikey": key, "Authorization": f"Bearer {key}", "Prefer": "return=minimal"},
-                timeout=self.timeout,
-                follow_redirects=False,
-                trust_env=False,
-            ).raise_for_status()
-        except httpx.HTTPError as exc:
-            raise db.DatabaseUnavailable("Could not schedule ingestion retry.") from exc
