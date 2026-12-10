@@ -28,7 +28,7 @@ ALLOWED_FACT_CUBES = frozenset({
     "uifwexp",
 })
 MAX_PAGE_SIZE = 1000
-MAX_SYNC_RECORDS = 25000
+MAX_SYNC_RECORDS = 100000
 
 
 class NationalTreasuryConnector:
@@ -155,9 +155,13 @@ class NationalTreasuryConnector:
         municipality_code: str | None = None,
         financial_year: int | None = None,
         max_records: int = MAX_SYNC_RECORDS,
+        stats: dict | None = None,
     ) -> Iterator[dict]:
+        """Yield paginated facts and report whether the safety cap truncated them."""
         if max_records < 1 or max_records > MAX_SYNC_RECORDS:
             raise ValueError("Requested sync record limit is invalid.")
+        report = stats if stats is not None else {}
+        report.update(total_fact_count=None, records_yielded=0, truncated=False)
         page = 1
         yielded = 0
         while yielded < max_records:
@@ -170,13 +174,27 @@ class NationalTreasuryConnector:
                 financial_year=financial_year,
             )
             rows = payload["data"]
+            total = payload.get("total_fact_count")
+            if isinstance(total, int) and total >= 0:
+                report["total_fact_count"] = total
             for row in rows:
                 if isinstance(row, dict):
                     yield row
                     yielded += 1
+                    report["records_yielded"] = yielded
                     if yielded >= max_records:
-                        return
-            total = payload.get("total_fact_count")
+                        break
+            if yielded >= max_records:
+                if isinstance(total, int) and total >= 0:
+                    report["truncated"] = total > yielded
+                else:
+                    probe = self.fetch_facts_page(
+                        client, cube, page=page + 1, page_size=1,
+                        municipality_code=municipality_code,
+                        financial_year=financial_year,
+                    )
+                    report["truncated"] = bool(probe["data"])
+                return
             page_size = payload.get("page_size", len(rows))
             if not rows or (isinstance(total, int) and page * page_size >= total):
                 return
