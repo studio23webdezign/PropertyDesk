@@ -4,13 +4,7 @@ import secrets
 from fastapi import FastAPI, Header, HTTPException, Query
 
 from app import db
-from app.connectors.http import SafeHttpClient, SourceFetchError
-from app.connectors.national_treasury import (
-    API_HOST,
-    API_ROOT,
-    MAX_SYNC_RECORDS,
-    NationalTreasuryConnector,
-)
+from app.connectors.national_treasury import API_HOST
 from app.connectors.registry import ConnectorRegistry
 from app.connectors.repository import SupabaseConnectorRepository
 from app.db import DatabaseConflict, DatabaseUnavailable
@@ -24,7 +18,6 @@ from app.schemas import (
     SourceRegistrationRequest,
     SourceSummary,
     TreasurySyncRequest,
-    TreasurySyncResponse,
     TreasurySyncQueuedResponse,
     IngestionJobStatusResponse,
 )
@@ -34,7 +27,6 @@ SERVICE_NAME = "propertydesk-api"
 
 # Kept for other connectors; persisted source records are served from Supabase.
 connector_registry = ConnectorRegistry()
-treasury_connector = NationalTreasuryConnector()
 
 app = FastAPI(
     title="PropertyDesk API",
@@ -121,12 +113,15 @@ def sync_treasury_source(
         )
 
     if request.datasets:
-        existing, _ = db.list_provider_records(
-            dataset="municipalities",
-            record_type="municipality",
-            municipality_code=request.municipality_code,
-            limit=1,
-        )
+        try:
+            existing, _ = db.list_provider_records(
+                dataset="municipalities",
+                record_type="municipality",
+                municipality_code=request.municipality_code,
+                limit=1,
+            )
+        except DatabaseUnavailable:
+            raise HTTPException(status_code=503, detail="Could not validate the municipality code.")
         if not existing:
             raise HTTPException(
                 status_code=404,
@@ -135,12 +130,21 @@ def sync_treasury_source(
 
     try:
         run_id = repository.start_run(source_id)
+    except DatabaseUnavailable:
+        raise HTTPException(status_code=503, detail="Could not start the data retrieval run.")
+
+    try:
         job = IngestionJobStore().enqueue(
             source_id,
             run_id,
             request.model_dump(mode="json"),
         )
     except DatabaseUnavailable:
+        repository.finish_run(
+            run_id, status="failed", records_seen=0, records_created=0,
+            records_updated=0, records_skipped=0,
+            error_summary="Ingestion job could not be queued.",
+        )
         raise HTTPException(status_code=503, detail="Could not queue the data retrieval job.")
 
     return TreasurySyncQueuedResponse(
