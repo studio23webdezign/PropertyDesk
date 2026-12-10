@@ -74,6 +74,8 @@ Every resource should retain its original source URL, access classification, reu
 
 ## Durable ingestion worker (Sprint 10 — free-tier operation)
 
+The National Treasury connector enforces a per-dataset safety cap of **250,000 records per ingestion job**. If the provider reports more records (or a one-record probe confirms more pages when no total is supplied), the run is marked `partial` and records the truncated dataset. Raise this limit only with matching pagination and truncation tests; a new sync starts at page 1 and uses stable-key upserts to avoid duplicate rows.
+
 Treasury sync requests are accepted by the admin API and return HTTP 202 with a job ID. The worker processes bounded provider pages, upserts each page, then persists the next-page checkpoint. Replayed pages are safe because provider records use a stable unique key. Insert/update counts are classified from the existing-key snapshot before each upsert; if a process dies after the database write but before its checkpoint, a replay can classify that row as an update. Treat the split as operational reporting, not an audit-grade ledger.
 
 The scheduled worker runs through GitHub Actions, not a paid Render Cron Job or Render Background Worker. The workflow `.github/workflows/propertydesk-ingestion.yml` runs every 15 minutes. It checks out the repository, installs the backend package, and runs one bounded batch:

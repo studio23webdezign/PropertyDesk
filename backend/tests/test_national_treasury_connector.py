@@ -5,7 +5,9 @@ import httpx
 import pytest
 
 from app.connectors.http import SafeHttpClient, SourceFetchError
-from app.connectors.national_treasury import API_ROOT, NationalTreasuryConnector
+from app.connectors.national_treasury import (
+    API_ROOT, MAX_SYNC_RECORDS, NationalTreasuryConnector,
+)
 
 
 def client_for(handler):
@@ -201,3 +203,36 @@ def test_iter_facts_probes_next_page_when_provider_total_is_missing():
     assert stats["truncated"] is True
     assert stats["records_yielded"] == 2
     assert calls == [(1, 2), (2, 1)]
+
+
+def test_sync_record_limit_is_250000_and_accepts_the_configured_limit():
+    assert MAX_SYNC_RECORDS == 250000
+
+    def handler(request):
+        query = parse_qs(request.url.query.decode())
+        assert query["pagesize"] == ["1000"]
+        return httpx.Response(200, json={
+            "status": "ok",
+            "page": 1,
+            "page_size": 1000,
+            "total_fact_count": 0,
+            "data": [],
+        })
+
+    with client_for(handler) as client:
+        rows = list(NationalTreasuryConnector().iter_facts(
+            client, "capital_v2", max_records=MAX_SYNC_RECORDS
+        ))
+
+    assert rows == []
+
+
+def test_iter_facts_rejects_limits_above_configured_cap_without_fetching():
+    def unexpected_request(request):
+        raise AssertionError("Invalid limit must be rejected before a request.")
+
+    with client_for(unexpected_request) as client:
+        with pytest.raises(ValueError, match="sync record limit"):
+            list(NationalTreasuryConnector().iter_facts(
+                client, "capital_v2", max_records=MAX_SYNC_RECORDS + 1
+            ))
