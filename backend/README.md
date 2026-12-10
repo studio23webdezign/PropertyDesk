@@ -10,7 +10,7 @@ The unified backend for the PropertyDesk Android application. Independent source
 - Source listing and resource search endpoints backed by the database.
 - Independent connector protocol and registry.
 - Automated API and database-adapter tests.
-- Disposable PostgreSQL 17 integration suite that applies migrations 0001–0005 and tests schema constraints, RLS, triggers, document cardinality and version history.
+- Disposable PostgreSQL 17 integration suite that applies migrations 0001–0007 and tests schema constraints, RLS, triggers, persistence RPCs and durable ingestion queue behavior.
 
 ## Run locally
 
@@ -55,7 +55,7 @@ If the database is not configured or cannot be reached, data endpoints return a 
 
 ## Database integration tests
 
-The GitHub Actions API workflow starts a fresh PostgreSQL 17 service for each run. The integration suite applies migrations 0001–0007 to that disposable database and exercises the actual PostgreSQL schema, version RPC, atomic resource/document persistence RPC, and durable ingestion queue, including rollback, lease recovery and concurrent claims. It does not connect to Supabase or require production secrets. Locally, install the development dependencies and set TEST_DATABASE_URL to a disposable PostgreSQL database before running python -m pytest -q; without that variable, only the integration tests are skipped.
+The GitHub Actions API workflow starts a fresh PostgreSQL 17 service for each run. The integration suite applies migrations 0001–0007 to that disposable database and exercises the actual PostgreSQL schema, version RPC, atomic resource/document persistence RPC, and durable ingestion queue, including rollback, lease recovery and concurrent claims. It does not connect to Supabase or require production secrets. Locally, install the development dependencies and set TEST_DATABASE_URL to a disposable PostgreSQL database before running `python -m pytest -q`; without that variable, only the integration tests are skipped.
 
 ## Database security
 
@@ -64,7 +64,7 @@ The GitHub Actions API workflow starts a fresh PostgreSQL 17 service for each ru
 - Direct table privileges are revoked from `anon` and `authenticated`.
 - Table privileges are granted to `service_role` for server-side backend use only.
 - The timestamp trigger function cannot be executed by `anon` or `authenticated`.
-- Migrations `0004` and `0005` harden function search paths and add atomic resource/document persistence. Migration `0006` adds real Treasury provider records. Migration `0007` adds a server-role-only durable job queue and an atomic `SKIP LOCKED` claim function. Apply migrations in order only after approval.
+- Migrations `0004` and `0005` harden function search paths and add atomic resource/document persistence. Migration `0006` adds real Treasury provider records. Migration `0007` adds a server-role-only durable job queue and an atomic `SKIP LOCKED` claim function.
 - No real project key is stored in source control.
 - No public connector data is seeded until its source, access conditions and reuse rules have been reviewed.
 
@@ -72,23 +72,25 @@ The GitHub Actions API workflow starts a fresh PostgreSQL 17 service for each ru
 
 Every resource should retain its original source URL, access classification, reuse permission, retrieval timestamp, verification timestamp, geographic scope and source attribution. Retrieval time is not the same as verification time. Connector resource and document metadata are persisted in one database transaction through the atomic upsert RPC. Document metadata is matched by parent resource and document URL because the schema intentionally permits multiple documents per resource. Private property-owner information and restricted services are out of scope.
 
-## Next steps
-
-1. Add connector implementations and source-specific tests.
-2. Expand the PostgreSQL integration suite to cover role-level privilege denial and concurrent version writes.
-3. Configure the administrator token in Render (only when deployment is approved).
-4. Verify the deployed health endpoint and database-backed routes.
-5. Implement the first official source connector after access and reuse review.
-
-
-## Durable ingestion worker (Sprint 10)
+## Durable ingestion worker (Sprint 10 — free-tier operation)
 
 Treasury sync requests are accepted by the admin API and return HTTP 202 with a job ID. The worker processes bounded provider pages, upserts each page, then persists the next-page checkpoint. Replayed pages are safe because provider records use a stable unique key.
 
-Run the worker as a separate Render Background Worker using:
+The scheduled worker runs through GitHub Actions, not a paid Render Cron Job or Render Background Worker. The workflow `.github/workflows/propertydesk-ingestion.yml` runs every 15 minutes and can also be started manually. It checks out the repository, installs the backend package, and runs one bounded batch:
 
 ```bash
-cd backend && python -m app.worker
+cd backend && python -m app.worker --once --max-pages 10
 ```
 
-The worker requires the same server-side SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY settings as the API. It does not require the admin token. Deploy a worker only after confirming the Render plan and cost; do not run it against production until the production rollout is approved. Job status is available through the admin-only GET /api/v1/admin/ingestion-jobs/{job_id} endpoint.
+Add these repository Actions secrets under **Settings → Secrets and variables → Actions**:
+
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+
+The service-role key is used only by the hosted worker and must never be committed or placed in the Android app. The workflow requires no Render billing or paid Render worker. GitHub scheduled workflows execute from the repository's default branch, so this workflow will become scheduled only after its branch changes are merged into the default branch. Manual dispatch can be used to test it on a selected branch. GitHub may delay scheduled runs during periods of high load; the durable queue and page checkpoints allow later runs to resume.
+
+Job status is available through the admin-only `GET /api/v1/admin/ingestion-jobs/{job_id}` endpoint. The worker does not require the admin token.
+
+## Hosting and rollout
+
+The existing free Render web service remains the API preview host. No paid Render resources are defined by this project. Keep production deployment, PR merges and Android app changes behind explicit approval.
