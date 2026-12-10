@@ -32,7 +32,7 @@ def migrated_database():
             $roles$;
             """
         )
-        for migration in sorted(MIGRATIONS_DIR.glob("000[1-7]_*.sql")):
+        for migration in sorted(MIGRATIONS_DIR.glob("000[1-8]_*.sql")):
             conn.execute(migration.read_text(encoding="utf-8"), prepare=False)
 
     return TEST_DATABASE_URL
