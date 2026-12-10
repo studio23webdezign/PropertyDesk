@@ -106,7 +106,7 @@ def search_resources(
         "select": (
             "id,source_id,title,description,category,resource_type,source_url,"
             "access_classification,access_notes,reuse_permission,download_permitted,"
-            "verification_status,retrieved_at,last_verified_at"
+            "verification_status,retrieved_at,last_verified_at,metadata"
         ),
         "order": "title.asc",
         "limit": str(limit),

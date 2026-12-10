@@ -6,6 +6,7 @@ from fastapi import FastAPI, Header, HTTPException, Query
 
 from app import db
 from app.connectors.durban_edge import DurbanEdgeCKANConnector
+from app.connectors.ethekwini_planning_documents import EThekwiniPlanningDocumentsConnector
 from app.connectors.ethekwini_gis import (
     ArcGISMapServerConnector,
     ETHEKWINI_ENVIRONMENTAL_MAPSERVER,
@@ -39,6 +40,7 @@ SERVICE_NAME = "propertydesk-api"
 connector_registry = ConnectorRegistry()
 connector_registry.register(ArcGISMapServerConnector())
 connector_registry.register(DurbanEdgeCKANConnector())
+connector_registry.register(EThekwiniPlanningDocumentsConnector())
 connector_registry.register(
     ArcGISMapServerConnector(
         source_id="ethekwini-environmental-gis",

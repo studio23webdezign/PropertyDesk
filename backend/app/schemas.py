@@ -145,6 +145,40 @@ class ResourceSummary(BaseModel):
     ]
     retrieved_at: datetime | None = None
     last_verified_at: datetime | None = None
+    download_url: str | None = None
+    preview_url: str | None = None
+    document_format: str | None = None
+    license_id: str | None = None
+    license_title: str | None = None
+    attribution: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def expose_safe_resource_links(cls, value):
+        if not isinstance(value, dict):
+            return value
+        row = dict(value)
+        metadata = row.pop("metadata", None)
+        if not isinstance(metadata, dict):
+            metadata = {}
+        download_url = metadata.get("download_url")
+        if isinstance(download_url, str) and download_url.startswith("https://"):
+            row["download_url"] = download_url
+        resource_id = metadata.get("resource_id")
+        package_name = metadata.get("package_name")
+        if metadata.get("datastore_active") is True and isinstance(resource_id, str) and isinstance(package_name, str):
+            from urllib.parse import quote
+            row["preview_url"] = (
+                "https://datasets.edge.durban/dataset/"
+                + quote(package_name, safe="")
+                + "/resource/"
+                + quote(resource_id, safe="")
+            )
+        row["document_format"] = metadata.get("format")
+        row["license_id"] = metadata.get("license_id")
+        row["license_title"] = metadata.get("license_title")
+        row["attribution"] = metadata.get("provider")
+        return row
 
 
 class ResourceListResponse(BaseModel):
