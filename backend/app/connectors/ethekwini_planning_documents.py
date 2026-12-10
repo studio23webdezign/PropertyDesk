@@ -10,6 +10,8 @@ from app.schemas import SourceSummary
 
 ETHEKWINI_PLANNING_HOSTS = {
     "www.durban.gov.za",
+    "durban.gov.za",
+    "ethekuat.durban.gov.za",
     "economic.durban.gov.za",
     "architecture.durban.gov.za",
     "minutes.durban.gov.za",
