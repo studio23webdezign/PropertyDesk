@@ -1,44 +1,85 @@
-# Sprint 9 — National Treasury Municipal Finance Connector
+# Sprint 9 — National Treasury Live Data Integration
 
 ## Objective
 
-Add the first real South African government API connector to PropertyDesk and establish the pattern for useful, repeatable provider integrations.
+Make PropertyDesk retrieve and persist genuine South African municipal information from the National Treasury Municipal Finance API. This sprint moves beyond catalogue discovery to a usable live-data path.
 
 ## Provider
 
-- Provider: National Treasury, Municipal Finance Data / Municipal Money.
+- Provider: National Treasury Municipal Finance Data / Municipal Money.
 - API: https://municipaldata.treasury.gov.za/api
 - API documentation: https://municipaldata.treasury.gov.za/docs
-- Terms: https://municipalmoney.gov.za/terms
+- Terms and use guidance: https://municipalmoney.gov.za/help
 - Access: public JSON GET API over HTTPS.
-- Update cadence: quarterly snapshots, with current and historical municipal finance data.
+- Update cycle: quarterly snapshots; each cube model exposes its own `last_updated` value.
 - Coverage: metro, district and local municipalities.
-- Initial catalogue: dataset/cube metadata, including municipalities, income and expenditure, capital acquisition, repairs and maintenance, audit opinions, financial position, grants and cash flow.
+- Data includes municipal identities and contact/location context, income and expenditure, capital acquisition, financial position, repairs and maintenance, grants, audit opinions and UIFW expenditure.
 
 ## Implemented in this branch
 
-- Add `NationalTreasuryConnector` implementing the shared source connector contract.
-- Discover the provider's cube catalogue through the allow-listed SafeHttpClient.
-- Validate catalogue shape, cube identifiers and duplicate entries.
-- Persist each cube as a catalogue resource with stable provider ID and links to its model, facts and aggregate endpoints.
-- Record provider, API documentation, terms, update-cycle and discovery metadata.
-- Mark reuse as attribution-required and include source/date attribution guidance.
-- Keep discovery bounded; it does not bulk-download facts or trigger ingestion of the full historical dataset.
+### Live provider connector
 
-## Product use
+- Discover the live cube catalogue through the allow-listed HTTPS client.
+- Fetch cube models and retain the provider's `last_updated` reporting metadata.
+- Fetch real fact records with provider-side municipality and financial-year filters.
+- Paginate using the API's page and pagesize parameters.
+- Restrict fact retrieval to an explicit set of Treasury cubes and a maximum of 25,000 rows per cube per admin sync.
+- Use a smaller page size and batch writes to Supabase.
+- Preserve the original provider record JSON, source URL, dataset, retrieval run and source update label.
+- Use stable dimensional keys so a changed amount refreshes the existing fact instead of creating a second record.
 
-Municipal finance data enriches a property profile with municipal context: infrastructure investment, maintenance expenditure, audit outcomes, grants and financial position. It is contextual information, not a valuation, title record, property-rate account or guarantee of service quality.
+### Supabase persistence
 
-The National Treasury API documentation states that snapshots are updated quarterly and that the data's completeness depends on municipal submissions. It also recommends validating interpretations against Treasury's published reports.
+- Add `pd_provider_records` for raw, real provider records and normalized query fields.
+- Keep RLS enabled.
+- Deny direct `anon` and `authenticated` table access; grant the server-only `service_role` required access.
+- Seed National Treasury as a `preview` source with the exact API hostname allow-list.
+- No mock/test fixture records are inserted into this table.
 
-## Next implementation steps
+### API endpoints
 
-1. Register this connector in the API's controlled registry and add an admin-triggered preview run.
-2. Add scoped fact/aggregate query services for a selected municipality, dataset and financial year.
-3. Add response caching and request throttling for provider protection.
-4. Add a municipality context response model that preserves source publication/update dates and audit/amount-type distinctions.
-5. Test a small end-to-end preview against the live API before any scheduled refresh is enabled.
+- `POST /api/v1/admin/sources/national-treasury-municipal-finance/sync`
+  - Requires the configured PropertyDesk admin bearer token.
+  - Discovers and stores the live cube catalogue.
+  - Optionally retrieves the real municipalities dataset.
+  - Optionally retrieves one or more supported fact datasets for a known municipality code and optional financial year.
+  - Writes a retrieval-run record and returns counts plus source update labels.
+- `GET /api/v1/municipalities`
+  - Reads persisted Treasury municipality records, with optional name and province filters.
+- `GET /api/v1/municipalities/{municipality_code}/finance`
+  - Reads persisted real financial and audit records for one municipality, with dataset and financial-year filters.
 
-## Operational boundary
+## First real-data workflow
 
-This connector is not registered as active and does not start automatically. The source catalogue and connector implementation can be reviewed independently; production ingestion, scheduler activation and deployment remain separate approvals.
+1. Deploy the reviewed backend branch to a non-production/preview service with the server-side Supabase credentials and admin token configured.
+2. Call the admin sync endpoint with `include_municipalities=true` to fetch the live municipality directory.
+3. Find the actual municipality code in the returned records.
+4. Call the sync endpoint again with that code and datasets such as `incexp_v2`, `capital_v2`, `financial_position_v2`, `repmaint_v2`, `grants_v2` and `audit_opinions`.
+5. Verify the records through the public PropertyDesk API read endpoints and compare sample totals with Treasury's published reports.
+
+No municipality code is assumed or fabricated. A code must come from Treasury's actual municipality dataset before financial fact retrieval is allowed.
+
+## Data interpretation
+
+- Monetary amounts are integer South African Rand values.
+- Preserve amount type (actual, budget, audited, etc.), financial year and period. Never combine unlike amount types or reporting periods.
+- Null or missing provider values must remain distinguishable from confirmed zero values in the raw payload.
+- Treasury warns that completeness depends on municipal submissions and that published reports represent snapshots; display provider update labels and retrieval timestamps.
+- Municipal financial data is contextual evidence, not a property valuation, title record, rates account, or guarantee of service quality.
+
+## Current operational state
+
+- Migration `0006_treasury_provider_records.sql` has been applied to the configured Supabase project.
+- The Treasury source is registered with `preview` status.
+- RLS and server-only grants were verified.
+- The database currently has no Treasury provider records; no live ingestion has yet been run.
+- The new sync code is on this branch and has not been deployed to Render.
+- No scheduled ingestion, Android integration, PR merge or production deployment is enabled.
+
+## Remaining work
+
+1. Get the full Sprint 9 CI suite green.
+2. Review the code and migration together.
+3. Deploy to an isolated preview service only after explicit approval.
+4. Run the first real municipality sync and verify the returned records.
+5. Add municipality-scoped finance sync, cache policy and scheduled refresh only after the first live run is verified.
