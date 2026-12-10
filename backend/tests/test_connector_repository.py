@@ -31,31 +31,39 @@ def configure_repository(monkeypatch, handler):
     monkeypatch.setattr(httpx, "request", handler)
 
 
-def test_source_is_runnable_requires_approved_catalogue_status(monkeypatch):
+def test_runnable_source_policy_requires_approved_status_and_domains(monkeypatch):
     def handler(method, url, **kwargs):
         assert method == "GET"
         assert url.endswith("/pd_sources")
-        assert kwargs["params"]["select"] == "status"
-        return response(method, url, [{"status": "preview"}])
+        assert kwargs["params"]["select"] == "status,allowed_domains"
+        return response(method, url, [{
+            "status": "preview",
+            "allowed_domains": ["DATA.EXAMPLE.GOV.ZA."],
+        }])
 
     configure_repository(monkeypatch, handler)
-    assert SupabaseConnectorRepository().source_is_runnable("example") is True
+    assert SupabaseConnectorRepository().runnable_source_domains("example") == {
+        "data.example.gov.za"
+    }
 
 
-def test_planned_source_is_not_runnable(monkeypatch):
+def test_planned_source_has_no_runnable_policy(monkeypatch):
     def handler(method, url, **kwargs):
-        return response(method, url, [{"status": "planned"}])
+        return response(method, url, [{
+            "status": "planned",
+            "allowed_domains": ["data.example.gov.za"],
+        }])
 
     configure_repository(monkeypatch, handler)
-    assert SupabaseConnectorRepository().source_is_runnable("example") is False
+    assert SupabaseConnectorRepository().runnable_source_domains("example") is None
 
 
-def test_missing_source_is_not_runnable(monkeypatch):
+def test_missing_source_has_no_runnable_policy(monkeypatch):
     def handler(method, url, **kwargs):
         return response(method, url, [])
 
     configure_repository(monkeypatch, handler)
-    assert SupabaseConnectorRepository().source_is_runnable("missing") is False
+    assert SupabaseConnectorRepository().runnable_source_domains("missing") is None
 
 
 def test_unchanged_resource_is_not_counted_as_updated_and_keeps_verification(monkeypatch):
@@ -192,16 +200,3 @@ def test_new_resource_uses_database_preview_default_without_overwriting_on_confl
     assert state == "created"
     assert len(inserted) == 1
     assert "verification_status" not in inserted[0]
-
-
-
-def test_source_allowed_domains_are_read_from_catalogue_and_normalized(monkeypatch):
-    def handler(method, url, **kwargs):
-        assert method == "GET"
-        assert kwargs["params"]["select"] == "allowed_domains"
-        return response(method, url, [{"allowed_domains": ["DATA.EXAMPLE.GOV.ZA.", "other.example.org"]}])
-
-    configure_repository(monkeypatch, handler)
-    assert SupabaseConnectorRepository().source_allowed_domains("example") == {
-        "data.example.gov.za", "other.example.org"
-    }
