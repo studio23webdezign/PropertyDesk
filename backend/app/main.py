@@ -124,6 +124,7 @@ def sync_treasury_source(
     records_seen = records_upserted = 0
     datasets_processed: list[str] = []
     source_last_updated: dict[str, str | None] = {}
+    truncated_datasets: list[str] = []
     try:
         with SafeHttpClient({API_HOST}, max_response_bytes=5_000_000) as client:
             # Persist the live dataset catalogue on every sync so new cubes appear automatically.
@@ -137,8 +138,9 @@ def sync_treasury_source(
                 updated = model.get("last_updated")
                 source_last_updated[cube] = updated if isinstance(updated, str) else None
                 batch: list[dict] = []
+                cube_stats: dict = {}
                 for record in treasury_connector.iter_facts(
-                    client, cube, max_records=MAX_SYNC_RECORDS
+                    client, cube, max_records=MAX_SYNC_RECORDS, stats=cube_stats
                 ):
                     records_seen += 1
                     batch.append(record)
@@ -154,6 +156,8 @@ def sync_treasury_source(
                         f"{API_ROOT}/cubes/{cube}/facts", source_last_updated[cube],
                     )
                 datasets_processed.append(cube)
+                if cube_stats.get("truncated"):
+                    truncated_datasets.append(cube)
 
             if request.datasets:
                 existing, _ = db.list_provider_records(
@@ -173,6 +177,7 @@ def sync_treasury_source(
                 updated = model.get("last_updated")
                 source_last_updated[cube] = updated if isinstance(updated, str) else None
                 batch = []
+                cube_stats: dict = {}
                 record_type = "audit_opinion" if cube == "audit_opinions" else "financial_fact"
                 for record in treasury_connector.iter_facts(
                     client,
@@ -180,6 +185,7 @@ def sync_treasury_source(
                     municipality_code=request.municipality_code,
                     financial_year=request.financial_year,
                     max_records=MAX_SYNC_RECORDS,
+                    stats=cube_stats,
                 ):
                     records_seen += 1
                     batch.append(record)
@@ -195,10 +201,13 @@ def sync_treasury_source(
                         f"{API_ROOT}/cubes/{cube}/facts", source_last_updated[cube],
                     )
                 datasets_processed.append(cube)
+                if cube_stats.get("truncated"):
+                    truncated_datasets.append(cube)
 
+        run_status = "partial" if truncated_datasets else "succeeded"
         repository.finish_run(
             run_id,
-            status="succeeded",
+            status=run_status,
             records_seen=records_seen,
             records_created=records_upserted,
             records_updated=0,
@@ -207,8 +216,9 @@ def sync_treasury_source(
         return TreasurySyncResponse(
             source_id=source_id,
             run_id=run_id,
-            status="succeeded",
+            status=run_status,
             datasets_processed=datasets_processed,
+            truncated_datasets=truncated_datasets,
             records_seen=records_seen,
             records_upserted=records_upserted,
             municipality_code=request.municipality_code,
