@@ -103,112 +103,28 @@ class SupabaseConnectorRepository:
     def upsert_resource(
         self, source_id: str, resource: ConnectorResource
     ) -> tuple[str, str]:
-        existing_rows = self._request(
-            "GET",
-            "pd_resources",
-            params={
-                "select": (
-                    "id,title,description,category,resource_type,source_url,"
-                    "access_classification,access_notes,reuse_permission,"
-                    "download_permitted,metadata"
-                ),
-                "source_id": f"eq.{source_id}",
-                "external_id": f"eq.{resource.external_id}",
-                "limit": "1",
-            },
-        )
+        # One PostgreSQL RPC makes resource and document metadata atomic and
+        # serialises concurrent writers for the same source/external identifier.
         payload = self._resource_payload(resource)
-        existing = existing_rows[0] if isinstance(existing_rows, list) and existing_rows else None
-
-        if existing:
-            resource_id = str(existing["id"])
-            changed = any(
-                existing.get(key) != value
-                for key, value in payload.items()
-                if key != "retrieved_at"
-            )
-            if changed:
-                self._request(
-                    "PATCH",
-                    "pd_resources",
-                    params={"id": f"eq.{resource_id}"},
-                    payload=payload,
-                    prefer="return=minimal",
-                )
-                state = "updated"
-            else:
-                # Refresh retrieval time without downgrading verification or creating a false update.
-                self._request(
-                    "PATCH",
-                    "pd_resources",
-                    params={"id": f"eq.{resource_id}"},
-                    payload={"retrieved_at": payload["retrieved_at"]},
-                    prefer="return=minimal",
-                )
-                state = "unchanged"
-        else:
-            insert_payload = {
-                **payload,
-                "source_id": source_id,
-                "external_id": resource.external_id,
-                # The database default marks new rows as preview. Omitting this field
-                # prevents a conflict update from downgrading an existing verified row.
-            }
-            rows = self._request(
-                "POST",
-                "pd_resources",
-                params={"on_conflict": "source_id,external_id"},
-                payload=insert_payload,
-                prefer="resolution=merge-duplicates,return=representation",
-            )
-            if not isinstance(rows, list) or not rows or not rows[0].get("id"):
-                raise db.DatabaseUnavailable("Could not persist connector resource.")
-            resource_id = str(rows[0]["id"])
-            state = "created"
-
-        if resource.resource_type == "document":
-            self._upsert_document(resource_id, resource, payload["retrieved_at"])
-
-        return resource_id, state
-
-    def _upsert_document(
-        self, resource_id: str, resource: ConnectorResource, retrieved_at: str
-    ) -> None:
-        # pd_documents is intentionally one-to-many: a resource may expose multiple
-        # documents. Match by both parent resource and canonical document URL.
-        existing = self._request(
-            "GET",
-            "pd_documents",
-            params={
-                "select": "id",
-                "resource_id": f"eq.{resource_id}",
-                "document_url": f"eq.{resource.source_url}",
-                "limit": "1",
+        payload.pop("retrieved_at", None)  # The database owns retrieval timestamps.
+        rows = self._request(
+            "POST",
+            "rpc/pd_upsert_connector_resource",
+            payload={
+                "p_source_id": source_id,
+                "p_external_id": resource.external_id,
+                "p_resource": payload,
+                "p_is_document": resource.resource_type == "document",
             },
         )
-        payload = {
-            "title": resource.title,
-            "document_url": resource.source_url,
-            "access_classification": resource.access_classification,
-            "reuse_permission": resource.reuse_permission,
-            "download_permitted": resource.download_permitted,
-            "retrieved_at": retrieved_at,
-        }
-        if isinstance(existing, list) and existing:
-            self._request(
-                "PATCH",
-                "pd_documents",
-                params={"id": f"eq.{existing[0]['id']}"},
-                payload=payload,
-                prefer="return=minimal",
-            )
-        else:
-            self._request(
-                "POST",
-                "pd_documents",
-                payload={"resource_id": resource_id, **payload},
-                prefer="return=minimal",
-            )
+        if not isinstance(rows, list) or not rows:
+            raise db.DatabaseUnavailable("Could not atomically persist connector resource.")
+        result = rows[0]
+        if not result.get("resource_id") or result.get("persistence_state") not in {
+            "created", "updated", "unchanged"
+        }:
+            raise db.DatabaseUnavailable("Connector persistence returned an invalid result.")
+        return str(result["resource_id"]), str(result["persistence_state"])
 
     def record_version(self, resource_id: str, run_id: str, resource: ConnectorResource) -> bool:
         if not resource.content_hash:
