@@ -130,12 +130,11 @@ def test_treasury_sync_requires_admin_authorization(monkeypatch):
     assert response.status_code == 401
 
 
-def test_treasury_sync_persists_live_municipality_records(monkeypatch):
+def test_treasury_sync_enqueues_job_and_returns_immediately(monkeypatch):
     from app import main
-    from app.connectors.models import ConnectorResource
 
     monkeypatch.setenv("PROPERTYDESK_ADMIN_TOKEN", "admin-token-value-long-enough-123456")
-    captured = {"records": [], "finished": []}
+    captured = {}
 
     class FakeRepository:
         def runnable_source_domains(self, source_id):
@@ -143,59 +142,15 @@ def test_treasury_sync_persists_live_municipality_records(monkeypatch):
             return {"municipaldata.treasury.gov.za"}
 
         def start_run(self, source_id):
-            return "run-live-1"
+            return "run-queued-1"
 
-        def upsert_resource(self, source_id, resource):
-            return ("resource-1", "created")
-
-        def upsert_provider_records(self, source_id, dataset, record_type, records,
-                                    run_id, source_url, source_last_updated):
-            captured["records"].extend(records)
-            captured["dataset"] = dataset
-            captured["record_type"] = record_type
-            return len(records)
-
-        def finish_run(self, run_id, **kwargs):
-            captured["finished"].append((run_id, kwargs))
-
-    class FakeHttpClient:
-        def __init__(self, allowed_hosts, **kwargs):
-            assert allowed_hosts == {"municipaldata.treasury.gov.za"}
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *args):
-            return None
-
-    class FakeConnector:
-        def discover(self, client):
-            return [ConnectorResource(
-                external_id="cube:municipalities",
-                title="Municipalities",
-                category="municipal_finance",
-                resource_type="dataset",
-                source_url="https://municipaldata.treasury.gov.za/api/cubes/municipalities",
-                access_classification="free_online_access",
-                reuse_permission="attribution_required",
-                download_permitted=True,
-            )]
-
-        def fetch_cube_model(self, client, cube):
-            return {"last_updated": "2026-06"}
-
-        def iter_facts(self, client, cube, **kwargs):
-            assert cube == "municipalities"
-            yield {
-                "municipality.demarcation_code": "ETH",
-                "municipality.name": "eThekwini",
-                "municipality.province_name": "KwaZulu-Natal",
-                "municipality.category": "Metropolitan",
-            }
+    class FakeJobStore:
+        def enqueue(self, source_id, run_id, request_payload):
+            captured.update(source_id=source_id, run_id=run_id, payload=request_payload)
+            return {"id": "job-queued-1"}
 
     monkeypatch.setattr(main, "SupabaseConnectorRepository", FakeRepository)
-    monkeypatch.setattr(main, "SafeHttpClient", FakeHttpClient)
-    monkeypatch.setattr(main, "treasury_connector", FakeConnector())
+    monkeypatch.setattr(main, "IngestionJobStore", FakeJobStore)
 
     response = client.post(
         "/api/v1/admin/sources/national-treasury-municipal-finance/sync",
@@ -203,13 +158,44 @@ def test_treasury_sync_persists_live_municipality_records(monkeypatch):
         headers={"Authorization": "Bearer admin-token-value-long-enough-123456"},
     )
 
+    assert response.status_code == 202
+    assert response.json() == {
+        "job_id": "job-queued-1",
+        "run_id": "run-queued-1",
+        "source_id": "national-treasury-municipal-finance",
+        "status": "queued",
+        "status_url": "/api/v1/admin/ingestion-jobs/job-queued-1",
+    }
+    assert captured["payload"]["include_municipalities"] is True
+
+
+def test_ingestion_job_status_requires_admin_and_returns_progress(monkeypatch):
+    from app import main
+
+    monkeypatch.setenv("PROPERTYDESK_ADMIN_TOKEN", "admin-token-value-long-enough-123456")
+
+    class FakeJobStore:
+        def get(self, job_id):
+            assert job_id == "job-1"
+            return {
+                "id": "job-1",
+                "source_id": "national-treasury-municipal-finance",
+                "retrieval_run_id": "run-1",
+                "status": "running",
+                "progress": {"dataset": "capital_v2", "next_page": 8, "records_seen": 3500},
+                "last_error": None,
+                "attempts": 1,
+                "created_at": "2026-12-10T00:00:00Z",
+                "updated_at": "2026-12-10T00:01:00Z",
+                "finished_at": None,
+            }
+
+    monkeypatch.setattr(main, "IngestionJobStore", FakeJobStore)
+    response = client.get(
+        "/api/v1/admin/ingestion-jobs/job-1",
+        headers={"Authorization": "Bearer admin-token-value-long-enough-123456"},
+    )
+
     assert response.status_code == 200
-    body = response.json()
-    assert body["status"] == "succeeded"
-    assert body["records_seen"] == 1
-    assert body["records_upserted"] == 1
-    assert body["source_last_updated"]["municipalities"] == "2026-06"
-    assert captured["dataset"] == "municipalities"
-    assert captured["record_type"] == "municipality"
-    assert captured["records"][0]["municipality.demarcation_code"] == "ETH"
-    assert captured["finished"][0][1]["status"] == "succeeded"
+    assert response.json()["progress"]["next_page"] == 8
+    assert response.json()["status"] == "running"
