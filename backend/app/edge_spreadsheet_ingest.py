@@ -56,6 +56,15 @@ def _json_value(value: Any) -> Any:
     return str(value)
 
 
+def _headers_from_row(values: tuple[Any, ...] | list[Any]) -> list[str]:
+    # Excel's used-range can include formatted but empty columns. Trim only
+    # trailing blank headings; an interior blank remains ambiguous and fails.
+    headings = list(values)
+    while headings and (headings[-1] is None or not str(headings[-1]).strip()):
+        headings.pop()
+    return [_normalise_header(value, index + 1) for index, value in enumerate(headings)]
+
+
 def _normalise_header(value: Any, index: int) -> str:
     text = " ".join(str(value or "").strip().split())
     if not text:
@@ -117,7 +126,7 @@ def inspect_workbook(content: bytes) -> list[dict[str, Any]]:
             if not first:
                 report.append({"sheet": sheet.title, "rows": 0, "headers": []})
                 continue
-            headers = [_normalise_header(v, i + 1) for i, v in enumerate(first)]
+            headers = _headers_from_row(first)
             nonempty_rows = sum(1 for row in iterator if any(v is not None for v in row))
             report.append({
                 "sheet": sheet.title,
