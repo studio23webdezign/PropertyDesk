@@ -180,8 +180,9 @@ class TreasurySyncRequest(BaseModel):
 class TreasurySyncResponse(BaseModel):
     source_id: str
     run_id: str
-    status: Literal["succeeded", "failed"]
+    status: Literal["succeeded", "partial", "failed"]
     datasets_processed: list[str]
+    truncated_datasets: list[str] = Field(default_factory=list)
     records_seen: int
     records_upserted: int
     municipality_code: str | None = None
