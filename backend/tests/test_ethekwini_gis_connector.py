@@ -103,3 +103,15 @@ def test_environmental_service_has_distinct_source_identity():
     assert summary.source_id == "ethekwini-environmental-gis"
     assert summary.name.endswith("Environmental Services GIS")
     assert connector.service_url == ETHEKWINI_ENVIRONMENTAL_MAPSERVER
+
+
+def test_electricity_supply_service_has_distinct_source_identity():
+    connector = ArcGISMapServerConnector(
+        source_id="ethekwini-electricity-gis",
+        service_url="https://gis.durban.gov.za/server/rest/services/NERSA_Map_MIL1/MapServer",
+        source_name="eThekwini Municipality — Electricity Supply and Energy GIS",
+    )
+    summary = connector.describe()
+    assert summary.source_id == "ethekwini-electricity-gis"
+    assert connector.allowed_hosts == {"gis.durban.gov.za"}
+    assert connector.service_url.endswith("/NERSA_Map_MIL1/MapServer")
