@@ -47,17 +47,18 @@ def pg(migrated_database):
             conn.rollback()
 
 
-def seed_source_and_resource(pg):
+def seed_source_and_resource(pg, source_id='integration-source'):
     source = pg.execute(
         """
         insert into public.pd_sources
           (source_id, name, category, base_url, access_mode, status, allowed_domains)
         values
-          ('integration-source', 'Integration Source', 'geography',
+          (%s, 'Integration Source', 'geography',
            'https://data.example.gov.za', 'public_web', 'preview',
            array['data.example.gov.za'])
         returning source_id
-        """
+        """,
+        (source_id,),
     ).fetchone()[0]
 
     resource = pg.execute(
@@ -489,7 +490,7 @@ def test_ingestion_job_queue_is_server_only_and_function_search_path_is_pinned(p
 
 
 def test_ingestion_job_claim_reclaims_expired_lease(pg):
-    source, _ = seed_source_and_resource(pg)
+    source, _ = seed_source_and_resource(pg, 'lease-reclaim-source')
     job_id = pg.execute(
         """
         insert into public.pd_ingestion_jobs
@@ -512,7 +513,7 @@ def test_concurrent_ingestion_claims_never_return_the_same_job(pg):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier
 
-    source, _ = seed_source_and_resource(pg)
+    source, _ = seed_source_and_resource(pg, 'concurrent-claim-source')
     for index in range(2):
         pg.execute(
             """
@@ -541,7 +542,7 @@ def test_concurrent_ingestion_claims_never_return_the_same_job(pg):
 
 
 def test_exhausted_expired_ingestion_job_and_run_are_marked_failed(pg):
-    source, _ = seed_source_and_resource(pg)
+    source, _ = seed_source_and_resource(pg, 'exhausted-lease-source')
     run_id = pg.execute(
         """
         insert into public.pd_retrieval_runs (source_id, status)
