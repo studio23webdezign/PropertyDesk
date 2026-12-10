@@ -152,3 +152,44 @@ class ResourceListResponse(BaseModel):
     count: int
     limit: int
     offset: int
+
+
+class TreasurySyncRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    include_municipalities: bool = True
+    municipality_code: str | None = Field(default=None, pattern=r"^[A-Z0-9]{2,8}$")
+    financial_year: int | None = Field(default=None, ge=2000, le=2100)
+    datasets: list[Literal[
+        "incexp_v2",
+        "capital_v2",
+        "financial_position_v2",
+        "repmaint_v2",
+        "grants_v2",
+        "audit_opinions",
+        "uifwexp",
+    ]] = Field(default_factory=list, max_length=7)
+
+    @model_validator(mode="after")
+    def require_municipality_for_financial_data(self):
+        if self.datasets and not self.municipality_code:
+            raise ValueError("municipality_code is required when requesting financial datasets.")
+        return self
+
+
+class TreasurySyncResponse(BaseModel):
+    source_id: str
+    run_id: str
+    status: Literal["succeeded", "failed"]
+    datasets_processed: list[str]
+    records_seen: int
+    records_upserted: int
+    municipality_code: str | None = None
+    source_last_updated: dict[str, str | None] = Field(default_factory=dict)
+
+
+class ProviderRecordListResponse(BaseModel):
+    items: list[dict]
+    count: int
+    limit: int
+    offset: int
