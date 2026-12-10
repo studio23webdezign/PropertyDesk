@@ -385,14 +385,15 @@ def test_atomic_connector_rpc_rolls_back_resource_when_document_write_fails(pg):
         "metadata": {},
     }
     with pytest.raises(psycopg.errors.RaiseException, match="forced document insert failure"):
-        pg.execute(
-            """
-            select * from public.pd_upsert_connector_resource(
-              'rollback-source', 'rollback-1', %s::jsonb, true
+        with pg.transaction():
+            pg.execute(
+                """
+                select * from public.pd_upsert_connector_resource(
+                  'rollback-source', 'rollback-1', %s::jsonb, true
+                )
+                """,
+                (psycopg.types.json.Jsonb(resource),),
             )
-            """,
-            (psycopg.types.json.Jsonb(resource),),
-        )
     count = pg.execute(
         "select count(*) from public.pd_resources where source_id = 'rollback-source' and external_id = 'rollback-1'"
     ).fetchone()[0]
