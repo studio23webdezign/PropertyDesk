@@ -45,6 +45,42 @@ connector_registry.register(EThekwiniPlanningDocumentsConnector())
 connector_registry.register(EThekwiniFewsLinksConnector())
 connector_registry.register(
     ArcGISMapServerConnector(
+
+connector_registry.register(
+    ArcGISMapServerConnector(
+        source_id="ethekwini-infrastructure-gis",
+        service_url="https://gis.durban.gov.za/server/rest/services/WebViewers/Infrastructural_Services_Publisher/MapServer",
+        source_name="eThekwini Municipality — Water, Sanitation, Stormwater and Infrastructure GIS",
+    )
+)
+connector_registry.register(
+    ArcGISMapServerConnector(
+        source_id="ethekwini-social-services-gis",
+        service_url="https://gis.durban.gov.za/server/rest/services/WebViewers/Social_Services_Publisher/MapServer",
+        source_name="eThekwini Municipality — Social Facilities and Transport GIS",
+    )
+)
+connector_registry.register(
+    ArcGISMapServerConnector(
+        source_id="ethekwini-open-spaces-gis",
+        service_url="https://gis.durban.gov.za/server/rest/services/WebViewers/Open_Spaces/MapServer",
+        source_name="eThekwini Municipality — Open Spaces and Municipal Land GIS",
+    )
+)
+connector_registry.register(
+    ArcGISMapServerConnector(
+        source_id="ethekwini-roads-gis",
+        service_url="https://gis.durban.gov.za/server/rest/services/MapServices/Roads/MapServer",
+        source_name="eThekwini Municipality — Roads GIS",
+    )
+)
+connector_registry.register(
+    ArcGISMapServerConnector(
+        source_id="ethekwini-current-cadastral-gis",
+        service_url="https://gis.durban.gov.za/server/rest/services/WebViewers/External_Cadastral_Services_Publisher/MapServer",
+        source_name="eThekwini Municipality — Current Cadastral and Planning GIS",
+    )
+)
         source_id="ethekwini-electricity-gis",
         service_url="https://gis.durban.gov.za/server/rest/services/NERSA_Map_MIL1/MapServer",
         source_name="eThekwini Municipality — Electricity Supply and Energy GIS",

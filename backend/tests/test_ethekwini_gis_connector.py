@@ -115,3 +115,46 @@ def test_electricity_supply_service_has_distinct_source_identity():
     assert summary.source_id == "ethekwini-electricity-gis"
     assert connector.allowed_hosts == {"gis.durban.gov.za"}
     assert connector.service_url.endswith("/NERSA_Map_MIL1/MapServer")
+
+
+@pytest.mark.parametrize(
+    "source_id,service_url,source_name",
+    [
+        (
+            "ethekwini-infrastructure-gis",
+            "https://gis.durban.gov.za/server/rest/services/WebViewers/Infrastructural_Services_Publisher/MapServer",
+            "eThekwini Municipality — Water, Sanitation, Stormwater and Infrastructure GIS",
+        ),
+        (
+            "ethekwini-social-services-gis",
+            "https://gis.durban.gov.za/server/rest/services/WebViewers/Social_Services_Publisher/MapServer",
+            "eThekwini Municipality — Social Facilities and Transport GIS",
+        ),
+        (
+            "ethekwini-open-spaces-gis",
+            "https://gis.durban.gov.za/server/rest/services/WebViewers/Open_Spaces/MapServer",
+            "eThekwini Municipality — Open Spaces and Municipal Land GIS",
+        ),
+        (
+            "ethekwini-roads-gis",
+            "https://gis.durban.gov.za/server/rest/services/MapServices/Roads/MapServer",
+            "eThekwini Municipality — Roads GIS",
+        ),
+        (
+            "ethekwini-current-cadastral-gis",
+            "https://gis.durban.gov.za/server/rest/services/WebViewers/External_Cadastral_Services_Publisher/MapServer",
+            "eThekwini Municipality — Current Cadastral and Planning GIS",
+        ),
+    ],
+)
+def test_expanded_official_gis_services_use_distinct_source_ids(
+    source_id, service_url, source_name
+):
+    connector = ArcGISMapServerConnector(
+        source_id=source_id,
+        service_url=service_url,
+        source_name=source_name,
+    )
+    assert connector.describe().source_id == source_id
+    assert connector.allowed_hosts == {"gis.durban.gov.za"}
+    assert connector.service_url == service_url
