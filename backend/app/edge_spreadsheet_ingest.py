@@ -174,7 +174,7 @@ def ingest_workbook(
             first = next(iterator, None)
             if not first:
                 continue
-            headers = [_normalise_header(v, i + 1) for i, v in enumerate(first)]
+            headers = _headers_from_row(first)
             _validate_headers(headers)
             batch: list[dict[str, Any]] = []
             for row_number, values in enumerate(iterator, start=2):
