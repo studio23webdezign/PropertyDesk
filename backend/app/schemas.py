@@ -191,6 +191,18 @@ class TreasurySyncResponse(BaseModel):
     source_last_updated: dict[str, str | None] = Field(default_factory=dict)
 
 
+
+class ConnectorRunResponse(BaseModel):
+    source_id: str
+    run_id: str
+    status: Literal["succeeded", "failed"]
+    records_seen: int
+    records_created: int
+    records_updated: int
+    records_skipped: int
+    versions_created: int
+
+
 class ProviderRecordListResponse(BaseModel):
     items: list[dict]
     count: int

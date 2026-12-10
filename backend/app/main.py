@@ -1,10 +1,14 @@
 import os
 import secrets
+from dataclasses import asdict
 
 from fastapi import FastAPI, Header, HTTPException, Query
 
 from app import db
+from app.connectors.ethekwini_gis import ArcGISMapServerConnector, ETHEKWINI_GIS_HOST
+from app.connectors.http import SafeHttpClient
 from app.connectors.national_treasury import API_HOST
+from app.connectors.runner import ConnectorRunFailed, ConnectorRunner
 from app.connectors.registry import ConnectorRegistry
 from app.connectors.repository import SupabaseConnectorRepository
 from app.db import DatabaseConflict, DatabaseUnavailable
@@ -20,6 +24,7 @@ from app.schemas import (
     TreasurySyncRequest,
     TreasurySyncQueuedResponse,
     IngestionJobStatusResponse,
+    ConnectorRunResponse,
 )
 
 API_VERSION = "v1"
@@ -27,6 +32,7 @@ SERVICE_NAME = "propertydesk-api"
 
 # Kept for other connectors; persisted source records are served from Supabase.
 connector_registry = ConnectorRegistry()
+connector_registry.register(ArcGISMapServerConnector())
 
 app = FastAPI(
     title="PropertyDesk API",
@@ -154,6 +160,42 @@ def sync_treasury_source(
         status="queued",
         status_url=f"/api/v1/admin/ingestion-jobs/{job['id']}",
     )
+
+
+
+@app.post(
+    "/api/v1/admin/sources/{source_id}/discover",
+    response_model=ConnectorRunResponse,
+    tags=["admin"],
+)
+def discover_source(
+    source_id: str,
+    authorization: str | None = Header(default=None),
+) -> ConnectorRunResponse:
+    """Discover and catalogue source resources without downloading feature data."""
+    _require_admin_token(authorization)
+    try:
+        connector_registry.get(source_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="No discovery connector exists for this source.")
+
+    repository = SupabaseConnectorRepository()
+    approved_hosts = repository.runnable_source_domains(source_id)
+    if approved_hosts != {ETHEKWINI_GIS_HOST}:
+        raise HTTPException(
+            status_code=409,
+            detail="eThekwini GIS source is not enabled for preview discovery.",
+        )
+
+    try:
+        with SafeHttpClient(approved_hosts, max_response_bytes=5_000_000) as client:
+            result = ConnectorRunner(connector_registry, repository, client).run(source_id)
+    except ConnectorRunFailed:
+        raise HTTPException(
+            status_code=502,
+            detail="GIS source discovery failed; inspect the retrieval-run record.",
+        )
+    return ConnectorRunResponse(**asdict(result))
 
 
 @app.get(
