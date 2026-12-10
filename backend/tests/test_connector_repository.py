@@ -122,7 +122,12 @@ def test_atomic_upsert_rejects_unknown_persistence_state(monkeypatch):
 def test_provider_record_batch_upsert_sends_real_payload_and_stable_key(monkeypatch):
     captured = {}
 
+    requests = []
+
     def handler(method, url, **kwargs):
+        requests.append((method, url, kwargs))
+        if method == "GET":
+            return response(method, url, [], status=200)
         captured.update(method=method, url=url, **kwargs)
         return response(method, url, None, status=204)
 
@@ -148,7 +153,9 @@ def test_provider_record_batch_upsert_sends_real_payload_and_stable_key(monkeypa
         "2026-06",
     )
 
-    assert count == 1
+    assert count == {"created": 1, "updated": 0, "upserted": 1}
+    assert requests[0][0] == "GET"
+    assert requests[0][1].endswith("/pd_provider_records")
     assert captured["method"] == "POST"
     assert captured["url"].endswith("/pd_provider_records")
     assert captured["params"]["on_conflict"] == "source_id,dataset,record_key"
