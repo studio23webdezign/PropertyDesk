@@ -34,11 +34,8 @@ class FakeRepository:
         self.registered = registered
         self.persistence_state = persistence_state
 
-    def source_is_runnable(self, source_id):
-        return self.registered
-
-    def source_allowed_domains(self, source_id):
-        return {"data.example.gov.za"}
+    def runnable_source_domains(self, source_id):
+        return {"data.example.gov.za"} if self.registered else None
 
     def start_run(self, source_id):
         return "run-1"
