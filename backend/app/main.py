@@ -45,6 +45,13 @@ connector_registry.register(EThekwiniPlanningDocumentsConnector())
 connector_registry.register(EThekwiniFewsLinksConnector())
 connector_registry.register(
     ArcGISMapServerConnector(
+        source_id="ethekwini-electricity-gis",
+        service_url="https://gis.durban.gov.za/server/rest/services/NERSA_Map_MIL1/MapServer",
+        source_name="eThekwini Municipality — Electricity Supply and Energy GIS",
+    )
+)
+connector_registry.register(
+    ArcGISMapServerConnector(
         source_id="ethekwini-environmental-gis",
         service_url=ETHEKWINI_ENVIRONMENTAL_MAPSERVER,
         source_name="eThekwini Municipality — Environmental Services GIS",
