@@ -557,7 +557,7 @@ def test_exhausted_expired_ingestion_job_and_run_are_marked_failed(pg):
            locked_by, locked_at, checkpoint)
         values (%s, %s, 'national_treasury_sync', 'running', 2, 2,
                 'worker-dead', now() - interval '10 minutes',
-                '{"records_seen": 900, "records_upserted": 875}'::jsonb)
+                '{"records_seen": 900, "records_upserted": 875, "records_created": 875, "records_updated": 0}'::jsonb)
         returning id
         """,
         (source, run_id),
