@@ -192,3 +192,16 @@ def test_new_resource_uses_database_preview_default_without_overwriting_on_confl
     assert state == "created"
     assert len(inserted) == 1
     assert "verification_status" not in inserted[0]
+
+
+
+def test_source_allowed_domains_are_read_from_catalogue_and_normalized(monkeypatch):
+    def handler(method, url, **kwargs):
+        assert method == "GET"
+        assert kwargs["params"]["select"] == "allowed_domains"
+        return response(method, url, [{"allowed_domains": ["DATA.EXAMPLE.GOV.ZA.", "other.example.org"]}])
+
+    configure_repository(monkeypatch, handler)
+    assert SupabaseConnectorRepository().source_allowed_domains("example") == {
+        "data.example.gov.za", "other.example.org"
+    }
