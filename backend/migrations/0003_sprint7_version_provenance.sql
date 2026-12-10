@@ -9,6 +9,10 @@ alter table public.pd_resource_versions
 create index if not exists pd_resource_versions_retrieval_run_idx
   on public.pd_resource_versions(retrieval_run_id);
 
+-- A content hash may recur after a resource changes and later reverts.
+-- Preserve each observed transition as a separate historical version row.
+drop index if exists public.pd_resource_versions_hash_unique;
+
 -- Ensure each resource has at most one current version.
 create unique index if not exists pd_resource_versions_one_current_idx
   on public.pd_resource_versions(resource_id)
@@ -28,7 +32,6 @@ security invoker
 set search_path = public
 as $$
 declare
-  current_version_id uuid;
   current_hash text;
   new_version_id uuid;
 begin
@@ -41,8 +44,8 @@ begin
     raise exception 'Resource does not exist';
   end if;
 
-  select id, content_hash
-    into current_version_id, current_hash
+  select content_hash
+    into current_hash
     from public.pd_resource_versions
     where resource_id = p_resource_id and is_current = true
     for update;
