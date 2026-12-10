@@ -76,7 +76,7 @@ Every resource should retain its original source URL, access classification, reu
 
 Treasury sync requests are accepted by the admin API and return HTTP 202 with a job ID. The worker processes bounded provider pages, upserts each page, then persists the next-page checkpoint. Replayed pages are safe because provider records use a stable unique key.
 
-The scheduled worker runs through GitHub Actions, not a paid Render Cron Job or Render Background Worker. The workflow `.github/workflows/propertydesk-ingestion.yml` runs every 15 minutes and can also be started manually. It checks out the repository, installs the backend package, and runs one bounded batch:
+The scheduled worker runs through GitHub Actions, not a paid Render Cron Job or Render Background Worker. The workflow `.github/workflows/propertydesk-ingestion.yml` runs every 15 minutes. It checks out the repository, installs the backend package, and runs one bounded batch:
 
 ```bash
 cd backend && python -m app.worker --once --max-pages 10
@@ -87,7 +87,7 @@ Add these repository Actions secrets under **Settings → Secrets and variables 
 - `SUPABASE_URL`
 - `SUPABASE_SERVICE_ROLE_KEY`
 
-The service-role key is used only by the hosted worker and must never be committed or placed in the Android app. The workflow requires no Render billing or paid Render worker. GitHub scheduled workflows execute from the repository's default branch, so this workflow will become scheduled only after its branch changes are merged into the default branch. Manual dispatch can be used to test it on a selected branch. GitHub may delay scheduled runs during periods of high load; the durable queue and page checkpoints allow later runs to resume.
+The service-role key is used only by the hosted worker and must never be committed or placed in the Android app. The workflow requires no Render billing or paid Render worker. Both scheduled runs and manual dispatch require the workflow file to exist on the repository's default branch. Until it is merged there, the workflow is configured but inactive; no merge is being performed without explicit approval. After its first run, manual dispatch can target a selected branch. GitHub may delay scheduled runs during periods of high load; the durable queue and page checkpoints allow later runs to resume.
 
 Job status is available through the admin-only `GET /api/v1/admin/ingestion-jobs/{job_id}` endpoint. The worker does not require the admin token.
 
