@@ -175,15 +175,28 @@ def test_version_rpc_creates_and_rotates_current_version(pg):
     ).fetchone()[0]
     assert second_id is not None
 
+    reverted_id = pg.execute(
+        """
+        select public.pd_record_resource_version(%s, %s, %s, %s, null)
+        """,
+        (resource_id, run_id, first_hash, '"etag-3"'),
+    ).fetchone()[0]
+    assert reverted_id is not None
+    assert reverted_id != first_id
+
     versions = pg.execute(
         """
         select content_hash, is_current
         from public.pd_resource_versions
         where resource_id = %s
+        order by created_at, id
         """,
         (resource_id,),
     ).fetchall()
-    assert dict(versions) == {first_hash: False, second_hash: True}
+    assert [content_hash for content_hash, _ in versions] == [
+        first_hash, second_hash, first_hash
+    ]
+    assert [is_current for _, is_current in versions] == [False, False, True]
 
 
 def test_migration_pins_function_search_paths(pg):
