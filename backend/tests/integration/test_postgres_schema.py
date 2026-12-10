@@ -32,7 +32,7 @@ def migrated_database():
             $roles$;
             """
         )
-        for migration in sorted(MIGRATIONS_DIR.glob("000[1-5]_*.sql")):
+        for migration in sorted(MIGRATIONS_DIR.glob("000[1-7]_*.sql")):
             conn.execute(migration.read_text(encoding="utf-8"), prepare=False)
 
     return TEST_DATABASE_URL
@@ -85,12 +85,12 @@ def test_migrations_create_server_only_rls_tables(pg):
           and relname in (
             'pd_sources', 'pd_resources', 'pd_documents',
             'pd_resource_versions', 'pd_retrieval_runs',
-            'pd_geographic_areas', 'pd_resource_geographic_coverage'
+            'pd_geographic_areas', 'pd_resource_geographic_coverage', 'pd_provider_records', 'pd_ingestion_jobs'
           )
         """
     ).fetchall()
 
-    assert len(rows) == 7
+    assert len(rows) == 9
     assert all(enabled for _, enabled in rows)
 
 
@@ -453,3 +453,88 @@ def test_concurrent_atomic_upserts_create_one_resource_and_one_document(pg):
         """
     ).fetchone()
     assert counts == (1, 1)
+
+
+
+def test_ingestion_job_queue_is_server_only_and_function_search_path_is_pinned(pg):
+    table_permissions = pg.execute(
+        """
+        select relrowsecurity,
+          has_table_privilege('anon', 'public.pd_ingestion_jobs', 'select'),
+          has_table_privilege('authenticated', 'public.pd_ingestion_jobs', 'select'),
+          has_table_privilege('service_role', 'public.pd_ingestion_jobs', 'select')
+        from pg_class
+        where oid = 'public.pd_ingestion_jobs'::regclass
+        """
+    ).fetchone()
+    assert table_permissions == (True, False, False, True)
+
+    function_permissions = pg.execute(
+        """
+        select
+          has_function_privilege('anon', 'public.pd_claim_ingestion_job(text, integer)', 'execute'),
+          has_function_privilege('authenticated', 'public.pd_claim_ingestion_job(text, integer)', 'execute'),
+          has_function_privilege('service_role', 'public.pd_claim_ingestion_job(text, integer)', 'execute')
+        """
+    ).fetchone()
+    assert function_permissions == (False, False, True)
+
+    settings = pg.execute(
+        """
+        select proconfig from pg_proc
+        where oid = 'public.pd_claim_ingestion_job(text, integer)'::regprocedure
+        """
+    ).fetchone()[0]
+    assert any(value.startswith("search_path=pg_catalog, public") for value in settings)
+
+
+def test_ingestion_job_claim_reclaims_expired_lease(pg):
+    source, _ = seed_source_and_resource(pg)
+    job_id = pg.execute(
+        """
+        insert into public.pd_ingestion_jobs
+          (source_id, job_type, status, locked_by, locked_at, attempts)
+        values (%s, 'national_treasury_sync', 'running', 'worker-old',
+                now() - interval '10 minutes', 1)
+        returning id
+        """,
+        (source,),
+    ).fetchone()[0]
+
+    claimed = pg.execute(
+        "select id, status, locked_by, attempts from public.pd_claim_ingestion_job('worker-new', 30)"
+    ).fetchone()
+
+    assert claimed == (job_id, "running", "worker-new", 2)
+
+
+def test_concurrent_ingestion_claims_never_return_the_same_job(pg):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    source, _ = seed_source_and_resource(pg)
+    for index in range(2):
+        pg.execute(
+            """
+            insert into public.pd_ingestion_jobs (source_id, job_type, status)
+            values (%s, 'national_treasury_sync', 'queued')
+            """,
+            (source,),
+        )
+    pg.commit()
+    barrier = Barrier(2)
+
+    def claim(worker):
+        with psycopg.connect(TEST_DATABASE_URL) as connection:
+            barrier.wait(timeout=10)
+            row = connection.execute(
+                "select id from public.pd_claim_ingestion_job(%s, 180)",
+                (worker,),
+            ).fetchone()
+            return row[0] if row else None
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        claimed = list(executor.map(claim, ["worker-a", "worker-b"]))
+
+    assert all(claimed)
+    assert len(set(claimed)) == 2
