@@ -194,3 +194,24 @@ class ProviderRecordListResponse(BaseModel):
     count: int
     limit: int
     offset: int
+
+
+class TreasurySyncQueuedResponse(BaseModel):
+    job_id: str
+    run_id: str
+    source_id: str
+    status: Literal["queued"]
+    status_url: str
+
+
+class IngestionJobStatusResponse(BaseModel):
+    id: str
+    source_id: str
+    retrieval_run_id: str | None = None
+    status: Literal["queued", "running", "succeeded", "partial", "failed", "cancelled"]
+    progress: dict = Field(default_factory=dict)
+    last_error: str | None = None
+    attempts: int
+    created_at: datetime
+    updated_at: datetime
+    finished_at: datetime | None = None
