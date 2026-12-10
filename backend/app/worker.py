@@ -40,6 +40,10 @@ def _error_code(exc: Exception) -> str:
 
 
 def process_job(job: dict[str, Any], store: IngestionJobStore, worker_id: str, *, max_pages: int | None = None) -> bool:
+    if job.get("job_type") == "edge_file_download":
+        from app.services.edge_file_ingestion import process_edge_job
+        return process_edge_job(job, store, worker_id, max_files=max_pages)
+
     job_id = str(job["id"])
     run_id = str(job["retrieval_run_id"])
     source_id = str(job["source_id"])
