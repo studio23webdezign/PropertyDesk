@@ -103,7 +103,7 @@ def test_iter_facts_paginates_until_provider_total_is_reached():
     calls = []
 
     def handler(request):
-        query = parse_qs(request.url.query)
+        query = parse_qs(request.url.query.decode())
         page = int(query["page"][0])
         calls.append(page)
         rows = [{"id": page * 2}, {"id": page * 2 + 1}] if page < 3 else []
