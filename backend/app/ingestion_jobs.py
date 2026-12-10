@@ -36,14 +36,14 @@ class IngestionJobStore:
         except (httpx.HTTPError, ValueError) as exc:
             raise db.DatabaseUnavailable("Ingestion job storage request failed.") from exc
 
-    def enqueue(self, source_id: str, run_id: str, request_payload: dict[str, Any]) -> dict:
+    def enqueue(self, source_id: str, run_id: str, request_payload: dict[str, Any], *, job_type: str = "national_treasury_sync") -> dict:
         rows = self._request(
             "POST",
             "pd_ingestion_jobs",
             payload={
                 "source_id": source_id,
                 "retrieval_run_id": run_id,
-                "job_type": "national_treasury_sync",
+                "job_type": job_type,
                 "request_payload": request_payload,
                 "status": "queued",
             },
