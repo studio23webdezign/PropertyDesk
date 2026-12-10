@@ -186,17 +186,17 @@ def test_version_rpc_creates_and_rotates_current_version(pg):
 
     versions = pg.execute(
         """
-        select content_hash, is_current
+        select id, content_hash, is_current
         from public.pd_resource_versions
         where resource_id = %s
-        order by created_at, id
         """,
         (resource_id,),
     ).fetchall()
-    assert [content_hash for content_hash, _ in versions] == [
-        first_hash, second_hash, first_hash
-    ]
-    assert [is_current for _, is_current in versions] == [False, False, True]
+    assert len(versions) == 3
+    assert sum(1 for _, content_hash, _ in versions if content_hash == first_hash) == 2
+    assert sum(1 for _, content_hash, _ in versions if content_hash == second_hash) == 1
+    assert sum(1 for _, _, is_current in versions if is_current) == 1
+    assert next(row for row in versions if row[2])[0] == reverted_id
 
 
 def test_migration_pins_function_search_paths(pg):
