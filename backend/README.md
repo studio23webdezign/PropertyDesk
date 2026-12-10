@@ -55,16 +55,16 @@ If the database is not configured or cannot be reached, data endpoints return a 
 
 ## Database integration tests
 
-The GitHub Actions API workflow starts a fresh PostgreSQL 17 service for each run. The integration suite applies migrations 0001–0004 to that disposable database and exercises the actual PostgreSQL schema, version RPC and atomic resource/document persistence RPC, including rollback and concurrent upsert behaviour. It does not connect to Supabase or require production secrets. Locally, install the development dependencies and set TEST_DATABASE_URL to a disposable PostgreSQL database before running python -m pytest -q; without that variable, only the integration tests are skipped.
+The GitHub Actions API workflow starts a fresh PostgreSQL 17 service for each run. The integration suite applies migrations 0001–0007 to that disposable database and exercises the actual PostgreSQL schema, version RPC, atomic resource/document persistence RPC, and durable ingestion queue, including rollback, lease recovery and concurrent claims. It does not connect to Supabase or require production secrets. Locally, install the development dependencies and set TEST_DATABASE_URL to a disposable PostgreSQL database before running python -m pytest -q; without that variable, only the integration tests are skipped.
 
 ## Database security
 
 - The dedicated Supabase project is managed independently from other projects.
-- All seven PropertyDesk catalogue tables have Row Level Security enabled.
+- All PropertyDesk data tables, including provider records and ingestion jobs, have Row Level Security enabled.
 - Direct table privileges are revoked from `anon` and `authenticated`.
 - Table privileges are granted to `service_role` for server-side backend use only.
 - The timestamp trigger function cannot be executed by `anon` or `authenticated`.
-- Migration `0004_harden_function_search_path.sql` pins existing function search paths to trusted schemas. Migration `0005_atomic_connector_resource_upsert.sql` adds a server-role-only RPC that atomically persists resource and document metadata and serialises concurrent writes for the same provider identifier. Apply migrations in order only after explicit approval.
+- Migrations `0004` and `0005` harden function search paths and add atomic resource/document persistence. Migration `0006` adds real Treasury provider records. Migration `0007` adds a server-role-only durable job queue and an atomic `SKIP LOCKED` claim function. Apply migrations in order only after approval.
 - No real project key is stored in source control.
 - No public connector data is seeded until its source, access conditions and reuse rules have been reviewed.
 
@@ -79,3 +79,16 @@ Every resource should retain its original source URL, access classification, reu
 3. Configure the administrator token in Render (only when deployment is approved).
 4. Verify the deployed health endpoint and database-backed routes.
 5. Implement the first official source connector after access and reuse review.
+
+
+## Durable ingestion worker (Sprint 10)
+
+Treasury sync requests are accepted by the admin API and return HTTP 202 with a job ID. The worker processes bounded provider pages, upserts each page, then persists the next-page checkpoint. Replayed pages are safe because provider records use a stable unique key.
+
+Run the worker as a separate Render Background Worker using:
+
+```bash
+cd backend && python -m app.worker
+```
+
+The worker requires the same server-side SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY settings as the API. It does not require the admin token. Deploy a worker only after confirming the Render plan and cost; do not run it against production until the production rollout is approved. Job status is available through the admin-only GET /api/v1/admin/ingestion-jobs/{job_id} endpoint.
