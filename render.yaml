@@ -1,15 +1,14 @@
 services:
-  - type: worker
-    name: propertydesk-worker-preview
+  - type: cron
+    name: propertydesk-ingestion-preview
     runtime: python
     region: frankfurt
-    plan: starter
+    plan: 0.5c-512mb
     branch: sprint-10/resumable-ingestion
     rootDir: backend
     buildCommand: python -m pip install .
-    startCommand: python -m app.worker
-    autoDeployTrigger: off
-    maxShutdownDelaySeconds: 300
+    startCommand: python -m app.worker --once --max-pages 10
+    schedule: "*/5 * * * *"
     envVars:
       - key: SUPABASE_URL
         sync: false
