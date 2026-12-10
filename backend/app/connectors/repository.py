@@ -56,6 +56,23 @@ class SupabaseConnectorRepository:
             return False
         return rows[0].get("status") in {"preview", "active"}
 
+    def source_allowed_domains(self, source_id: str) -> set[str]:
+        rows = self._request(
+            "GET",
+            "pd_sources",
+            params={"select": "allowed_domains", "source_id": f"eq.{source_id}", "limit": "1"},
+        )
+        if not isinstance(rows, list) or not rows:
+            return set()
+        domains = rows[0].get("allowed_domains")
+        if not isinstance(domains, list):
+            return set()
+        return {
+            domain.strip().lower().rstrip(".")
+            for domain in domains
+            if isinstance(domain, str) and domain.strip()
+        }
+
     def start_run(self, source_id: str) -> str:
         rows = self._request(
             "POST",
