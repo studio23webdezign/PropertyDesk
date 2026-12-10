@@ -39,7 +39,7 @@ def test_process_job_persists_page_checkpoint_and_completes(monkeypatch):
         def upsert_provider_records(self, source_id, dataset, record_type, records,
                                     run_id, source_url, source_last_updated):
             captured["upserts"].append((dataset, record_type, records, run_id))
-            return len(records)
+            return {"created": len(records), "updated": 0, "upserted": len(records)}
 
         def finish_run(self, run_id, **kwargs):
             captured["finished"].append((run_id, kwargs))
