@@ -32,7 +32,7 @@ def migrated_database():
             $roles$;
             """
         )
-        for migration in sorted(MIGRATIONS_DIR.glob("000[1-8]_*.sql")):
+        for migration in sorted(MIGRATIONS_DIR.glob("000[1-9]_*.sql")):
             conn.execute(migration.read_text(encoding="utf-8"), prepare=False)
 
     return TEST_DATABASE_URL
@@ -487,6 +487,53 @@ def test_ingestion_job_queue_is_server_only_and_function_search_path_is_pinned(p
         """
     ).fetchone()[0]
     assert any(value.startswith("search_path=pg_catalog, public") for value in settings)
+
+
+
+def test_ingestion_attempts_ignore_checkpoint_continuations_but_count_retries(pg):
+    source, _ = seed_source_and_resource(pg, 'attempt-count-source')
+    job_id = pg.execute(
+        """
+        insert into public.pd_ingestion_jobs (source_id, job_type, status)
+        values (%s, 'national_treasury_sync', 'queued')
+        returning id
+        """,
+        (source,),
+    ).fetchone()[0]
+
+    first_claim = pg.execute(
+        "select attempts from public.pd_claim_ingestion_job('worker-first', 180)"
+    ).fetchone()[0]
+    assert first_claim == 1
+
+    # A bounded worker run releases its checkpointed job without an error.
+    pg.execute(
+        """
+        update public.pd_ingestion_jobs
+        set status = 'queued', locked_by = null, locked_at = null, last_error = null
+        where id = %s
+        """,
+        (job_id,),
+    )
+    continuation_claim = pg.execute(
+        "select attempts from public.pd_claim_ingestion_job('worker-continuation', 180)"
+    ).fetchone()[0]
+    assert continuation_claim == 1
+
+    # A real failed attempt is released with last_error and consumes a retry.
+    pg.execute(
+        """
+        update public.pd_ingestion_jobs
+        set status = 'queued', locked_by = null, locked_at = null,
+            last_error = 'database_unavailable'
+        where id = %s
+        """,
+        (job_id,),
+    )
+    retry_claim = pg.execute(
+        "select attempts from public.pd_claim_ingestion_job('worker-retry', 180)"
+    ).fetchone()[0]
+    assert retry_claim == 2
 
 
 def test_ingestion_job_claim_reclaims_expired_lease(pg):

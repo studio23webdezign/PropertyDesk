@@ -7,6 +7,8 @@ from app import db
 from app.connectors.models import ConnectorResource
 
 
+EXISTING_RECORD_LOOKUP_BATCH_SIZE = 50
+
 
 def _provider_record_key(record: dict[str, Any]) -> str:
     import hashlib
@@ -263,8 +265,6 @@ class SupabaseConnectorRepository:
         source_url: str,
         source_last_updated: str | None = None,
     ) -> int:
-        import json
-
         if not records:
             return 0
 
@@ -312,24 +312,30 @@ class SupabaseConnectorRepository:
             })
 
         # Classify against the current key set before the idempotent upsert.
+        # Keep each PostgREST URL small: 500 keys can exceed proxy URL limits.
         # The ingestion worker serializes queue execution, avoiding competing
         # worker batches racing this snapshot during normal scheduled operation.
         keys = [item["record_key"] for item in payloads]
-        existing_rows = self._request(
-            "GET",
-            "pd_provider_records",
-            params={
-                "select": "record_key",
-                "source_id": f"eq.{source_id}",
-                "dataset": f"eq.{dataset}",
-                "record_key": "in.(" + ",".join(keys) + ")",
-                "limit": str(len(keys)),
-            },
-        )
-        existing_keys = {
-            row["record_key"] for row in existing_rows
-            if isinstance(row, dict) and isinstance(row.get("record_key"), str)
-        } if isinstance(existing_rows, list) else set()
+        existing_keys: set[str] = set()
+        for start in range(0, len(keys), EXISTING_RECORD_LOOKUP_BATCH_SIZE):
+            key_batch = keys[start:start + EXISTING_RECORD_LOOKUP_BATCH_SIZE]
+            existing_rows = self._request(
+                "GET",
+                "pd_provider_records",
+                params={
+                    "select": "record_key",
+                    "source_id": f"eq.{source_id}",
+                    "dataset": f"eq.{dataset}",
+                    "record_key": "in.(" + ",".join(key_batch) + ")",
+                    "limit": str(len(key_batch)),
+                },
+            )
+            if isinstance(existing_rows, list):
+                existing_keys.update(
+                    row["record_key"]
+                    for row in existing_rows
+                    if isinstance(row, dict) and isinstance(row.get("record_key"), str)
+                )
 
         self._request(
             "POST",
