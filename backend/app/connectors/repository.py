@@ -16,7 +16,12 @@ def _provider_record_key(record: dict[str, Any]) -> str:
         key: value
         for key, value in record.items()
         if key.endswith(".code")
-        or key in {"financial_year_end.year", "financial_period.period", "period_length.length"}
+        or key in {
+            "municipality.demarcation_code",
+            "financial_year_end.year",
+            "financial_period.period",
+            "period_length.length",
+        }
     }
     stable_value = dimensions if dimensions else record
     canonical = json.dumps(
