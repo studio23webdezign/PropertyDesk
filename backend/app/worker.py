@@ -194,10 +194,13 @@ def run_worker() -> None:
                     )
                 else:
                     run_id = job.get("retrieval_run_id")
+                    checkpoint = job.get("checkpoint") or {}
                     if run_id:
                         SupabaseConnectorRepository().finish_run(
-                            str(run_id), status="failed", records_seen=0,
-                            records_created=0, records_updated=0, records_skipped=0,
+                            str(run_id), status="failed",
+                            records_seen=int(checkpoint.get("records_seen", 0)),
+                            records_created=int(checkpoint.get("records_upserted", 0)),
+                            records_updated=0, records_skipped=0,
                             error_summary=f"Ingestion worker failed: {code}.",
                         )
                     store.update(str(job["id"]), worker_id, {
