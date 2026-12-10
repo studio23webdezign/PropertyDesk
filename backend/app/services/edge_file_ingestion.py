@@ -87,6 +87,8 @@ def _tabular_rows(data: bytes, fmt: str) -> list[tuple[str, int, dict[str, Any]]
         dialect = csv.excel_tab if fmt == "tsv" else csv.excel
         reader = csv.DictReader(io.StringIO(text), dialect=dialect)
         for number, row in enumerate(reader, start=2):
+            if number > 100001:
+                break
             rows.append(("data", number, {str(k): _json_value(v) for k, v in row.items() if k is not None}))
         return rows
     if fmt in {"xls", "xlsx"}:
@@ -100,6 +102,8 @@ def _tabular_rows(data: bytes, fmt: str) -> list[tuple[str, int, dict[str, Any]]
             iterator = sheet.iter_rows(values_only=True)
             headers = [str(v).strip() if v is not None else f"column_{i+1}" for i, v in enumerate(next(iterator, ())) ]
             for number, values in enumerate(iterator, start=2):
+                if number > 100001:
+                    break
                 payload = {headers[i]: _json_value(v) for i, v in enumerate(values) if i < len(headers)}
                 if any(v is not None for v in values):
                     rows.append((sheet.title[:120], number, payload))
@@ -207,9 +211,15 @@ def process_edge_job(job: dict, store, worker_id: str, *, max_files: int | None 
             )
             if not isinstance(doc_rows, list) or not doc_rows:
                 total_failed += 1
+                offset += 1
+                checkpoint = {"offset": offset, "downloaded": total_downloaded, "rows_inserted": total_rows, "failed": total_failed}
+                store.update(job_id, worker_id, {"checkpoint": checkpoint, "progress": {"resources_processed": offset, "files_stored": total_downloaded, "tabular_rows_inserted": total_rows, "failed": total_failed}, "locked_at": _now()})
                 continue
             document_id = doc_rows[0]["id"]
             if doc_rows[0].get("download_status") == "stored":
+                offset += 1
+                checkpoint = {"offset": offset, "downloaded": total_downloaded, "rows_inserted": total_rows, "failed": total_failed}
+                store.update(job_id, worker_id, {"checkpoint": checkpoint, "progress": {"resources_processed": offset, "files_stored": total_downloaded, "tabular_rows_inserted": total_rows, "failed": total_failed}, "locked_at": _now()})
                 continue
             try:
                 data, content_type, last_modified = _download(url)
