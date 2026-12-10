@@ -2,6 +2,7 @@
 
 Run with: python -m app.worker
 """
+import argparse
 import logging
 import os
 import signal
@@ -38,7 +39,7 @@ def _error_code(exc: Exception) -> str:
     return "worker_unexpected_error"
 
 
-def process_job(job: dict[str, Any], store: IngestionJobStore, worker_id: str) -> None:
+def process_job(job: dict[str, Any], store: IngestionJobStore, worker_id: str, *, max_pages: int | None = None) -> bool:
     job_id = str(job["id"])
     run_id = str(job["retrieval_run_id"])
     source_id = str(job["source_id"])
@@ -57,6 +58,7 @@ def process_job(job: dict[str, Any], store: IngestionJobStore, worker_id: str) -
 
     repository = SupabaseConnectorRepository()
     connector = NationalTreasuryConnector()
+    pages_processed = 0
     with SafeHttpClient({API_HOST}, max_response_bytes=5_000_000) as client:
         # Refresh catalogue metadata; this is bounded and safe to repeat on resume.
         for resource in connector.discover(client):
@@ -138,6 +140,10 @@ def process_job(job: dict[str, Any], store: IngestionJobStore, worker_id: str) -
                 },
                 "locked_at": _now(),
             })
+            pages_processed += 1
+            if max_pages is not None and pages_processed >= max_pages and dataset_index < len(plan):
+                store.requeue_checkpointed(job_id, worker_id)
+                return False
 
     status = "partial" if truncated else "succeeded"
     repository.finish_run(
@@ -160,9 +166,10 @@ def process_job(job: dict[str, Any], store: IngestionJobStore, worker_id: str) -
         "locked_at": None,
         "last_error": None,
     })
+    return True
 
 
-def run_worker() -> None:
+def run_worker(*, once: bool = False, max_pages_per_run: int = 10) -> None:
     worker_id = f"propertydesk-worker-{uuid.uuid4()}"
     store = IngestionJobStore()
     stopping = threading.Event()
@@ -178,12 +185,17 @@ def run_worker() -> None:
         try:
             job = store.claim(worker_id)
             if not job:
+                if once:
+                    break
                 stopping.wait(POLL_SECONDS)
                 continue
             LOG.info("Claimed ingestion job %s (attempt %s)", job.get("id"), job.get("attempts"))
             try:
-                process_job(job, store, worker_id)
-                LOG.info("Completed ingestion job %s", job.get("id"))
+                completed = process_job(
+                    job, store, worker_id,
+                    max_pages=max_pages_per_run if once else None,
+                )
+                LOG.info("%s ingestion job %s", "Completed" if completed else "Checkpointed", job.get("id"))
             except Exception as exc:  # noqa: BLE001 - job boundary must persist failures
                 code = _error_code(exc)
                 LOG.exception("Ingestion job %s failed (%s)", job.get("id"), code)
@@ -208,6 +220,8 @@ def run_worker() -> None:
                         "status": "failed", "finished_at": _now(),
                         "locked_by": None, "locked_at": None, "last_error": code,
                     })
+            if once:
+                break
         except Exception:  # noqa: BLE001 - keep the worker alive after transient queue failures
             LOG.exception("Ingestion queue polling failed")
             stopping.wait(POLL_SECONDS)
@@ -216,8 +230,12 @@ def run_worker() -> None:
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="PropertyDesk Treasury ingestion worker")
+    parser.add_argument("--once", action="store_true", help="Process one queued job then exit.")
+    parser.add_argument("--max-pages", type=int, default=10)
+    args = parser.parse_args()
     logging.basicConfig(
         level=os.getenv("LOG_LEVEL", "INFO"),
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
-    run_worker()
+    run_worker(once=args.once, max_pages_per_run=max(1, args.max_pages))
