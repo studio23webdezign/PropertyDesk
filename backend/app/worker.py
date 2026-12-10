@@ -193,8 +193,9 @@ def run_worker() -> None:
                         str(job["id"]), worker_id, attempts=attempts, error_code=code
                     )
                 else:
-                    run_id = job.get("retrieval_run_id")
-                    checkpoint = job.get("checkpoint") or {}
+                    latest_job = store.get(str(job["id"])) or job
+                    run_id = latest_job.get("retrieval_run_id")
+                    checkpoint = latest_job.get("checkpoint") or {}
                     if run_id:
                         SupabaseConnectorRepository().finish_run(
                             str(run_id), status="failed",
