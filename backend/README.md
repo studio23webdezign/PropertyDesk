@@ -10,6 +10,7 @@ The unified backend for the PropertyDesk Android application. Independent source
 - Source listing and resource search endpoints backed by the database.
 - Independent connector protocol and registry.
 - Automated API and database-adapter tests.
+- Disposable PostgreSQL 17 integration suite that applies migrations 0001–0004 and tests schema constraints, RLS, triggers, document cardinality and version history.
 
 ## Run locally
 
@@ -52,6 +53,10 @@ Resource search accepts `q`, `category`, `limit` (1–100) and `offset`. The bac
 
 If the database is not configured or cannot be reached, data endpoints return a generic 503 response without leaking credentials or internal connection details. The health endpoint remains available.
 
+## Database integration tests
+
+The GitHub Actions API workflow starts a fresh PostgreSQL 17 service for each run. The integration suite applies migrations 0001–0004 to that disposable database and exercises the actual PostgreSQL schema and version RPC. It does not connect to Supabase or require production secrets. Locally, install the development dependencies and set TEST_DATABASE_URL to a disposable PostgreSQL database before running python -m pytest -q; without that variable, only the integration tests are skipped.
+
 ## Database security
 
 - The dedicated Supabase project is managed independently from other projects.
@@ -70,7 +75,7 @@ Every resource should retain its original source URL, access classification, reu
 ## Next steps
 
 1. Add connector implementations and source-specific tests.
-2. Add integration tests against a controlled database test fixture.
+2. Expand the PostgreSQL integration suite to cover role-level privilege denial and concurrent version writes.
 3. Configure the administrator token in Render (only when deployment is approved).
 4. Verify the deployed health endpoint and database-backed routes.
 5. Implement the first official source connector after access and reuse review.
