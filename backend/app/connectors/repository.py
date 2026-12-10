@@ -7,6 +7,24 @@ from app import db
 from app.connectors.models import ConnectorResource
 
 
+
+def _provider_record_key(record: dict[str, Any]) -> str:
+    import hashlib
+    import json
+
+    dimensions = {
+        key: value
+        for key, value in record.items()
+        if key.endswith(".code")
+        or key in {"financial_year_end.year", "financial_period.period", "period_length.length"}
+    }
+    stable_value = dimensions if dimensions else record
+    canonical = json.dumps(
+        stable_value, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 class SupabaseConnectorRepository:
     """Server-only PostgREST persistence for connector execution."""
 
@@ -180,11 +198,7 @@ class SupabaseConnectorRepository:
         source_url: str,
         source_last_updated: str | None = None,
     ) -> None:
-        import hashlib
-        import json
-
-        canonical = json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-        record_key = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        record_key = _provider_record_key(record)
 
         def pick(*keys):
             for key in keys:
@@ -244,7 +258,6 @@ class SupabaseConnectorRepository:
         source_url: str,
         source_last_updated: str | None = None,
     ) -> int:
-        import hashlib
         import json
 
         if not records:
@@ -252,10 +265,7 @@ class SupabaseConnectorRepository:
 
         payloads = []
         for record in records:
-            canonical = json.dumps(
-                record, sort_keys=True, separators=(",", ":"), ensure_ascii=False
-            )
-            record_key = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+            record_key = _provider_record_key(record)
 
             def pick(*keys):
                 for key in keys:
