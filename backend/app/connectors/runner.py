@@ -7,8 +7,7 @@ from app.connectors.registry import ConnectorRegistry
 
 
 class ConnectorRepository(Protocol):
-    def source_is_runnable(self, source_id: str) -> bool: ...
-    def source_allowed_domains(self, source_id: str) -> set[str]: ...
+    def runnable_source_domains(self, source_id: str) -> set[str] | None: ...
     def start_run(self, source_id: str) -> str: ...
     def upsert_resource(self, source_id: str, resource: ConnectorResource) -> tuple[str, str]: ...
     def record_version(self, resource_id: str, run_id: str, resource: ConnectorResource) -> bool: ...
@@ -54,13 +53,12 @@ class ConnectorRunner:
 
     def run(self, source_id: str) -> ConnectorRunResult:
         connector = self.registry.get(source_id)
-        if not self.repository.source_is_runnable(source_id):
+        approved_hosts = self.repository.runnable_source_domains(source_id)
+        if approved_hosts is None:
             raise ConnectorRunFailed(
                 "Connector source is not approved for retrieval in the PropertyDesk catalogue."
             )
-
-        approved_hosts = self.repository.source_allowed_domains(source_id)
-        if not approved_hosts or approved_hosts != self.http_client.allowed_hosts:
+        if approved_hosts != self.http_client.allowed_hosts:
             raise ConnectorRunFailed(
                 "Connector HTTP host allow-list does not match the approved source catalogue policy."
             )
