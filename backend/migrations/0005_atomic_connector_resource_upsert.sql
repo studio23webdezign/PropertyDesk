@@ -85,9 +85,9 @@ begin
   end if;
 
   if p_is_document then
-    select id into v_document_id
-    from public.pd_documents
-    where resource_id = v_id and document_url = p_resource->>'source_url'
+    select d.id into v_document_id
+    from public.pd_documents as d
+    where d.resource_id = v_id and d.document_url = p_resource->>'source_url'
     for update;
 
     if v_document_id is null then
