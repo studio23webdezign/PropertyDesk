@@ -311,6 +311,26 @@ class SupabaseConnectorRepository:
                 "retrieved_at": datetime.now(timezone.utc).isoformat(),
             })
 
+        # Classify against the current key set before the idempotent upsert.
+        # The ingestion worker serializes queue execution, avoiding competing
+        # worker batches racing this snapshot during normal scheduled operation.
+        keys = [item["record_key"] for item in payloads]
+        existing_rows = self._request(
+            "GET",
+            "pd_provider_records",
+            params={
+                "select": "record_key",
+                "source_id": f"eq.{source_id}",
+                "dataset": f"eq.{dataset}",
+                "record_key": "in.(" + ",".join(keys) + ")",
+                "limit": str(len(keys)),
+            },
+        )
+        existing_keys = {
+            row["record_key"] for row in existing_rows
+            if isinstance(row, dict) and isinstance(row.get("record_key"), str)
+        } if isinstance(existing_rows, list) else set()
+
         self._request(
             "POST",
             "pd_provider_records",
@@ -318,4 +338,9 @@ class SupabaseConnectorRepository:
             payload=payloads,
             prefer="resolution=merge-duplicates,return=minimal",
         )
-        return len(payloads)
+        updated = len(existing_keys)
+        return {
+            "created": len(payloads) - updated,
+            "updated": updated,
+            "upserted": len(payloads),
+        }
