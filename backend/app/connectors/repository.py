@@ -46,32 +46,32 @@ class SupabaseConnectorRepository:
         except (httpx.HTTPError, ValueError) as exc:
             raise db.DatabaseUnavailable("Connector persistence request failed.") from exc
 
-    def source_is_runnable(self, source_id: str) -> bool:
+    def runnable_source_domains(self, source_id: str) -> set[str] | None:
+        # Read status and host policy together so a status change cannot race a
+        # second catalogue lookup between approval and connector execution.
         rows = self._request(
             "GET",
             "pd_sources",
-            params={"select": "status", "source_id": f"eq.{source_id}", "limit": "1"},
+            params={
+                "select": "status,allowed_domains",
+                "source_id": f"eq.{source_id}",
+                "limit": "1",
+            },
         )
         if not isinstance(rows, list) or not rows:
-            return False
-        return rows[0].get("status") in {"preview", "active"}
-
-    def source_allowed_domains(self, source_id: str) -> set[str]:
-        rows = self._request(
-            "GET",
-            "pd_sources",
-            params={"select": "allowed_domains", "source_id": f"eq.{source_id}", "limit": "1"},
-        )
-        if not isinstance(rows, list) or not rows:
-            return set()
-        domains = rows[0].get("allowed_domains")
+            return None
+        source = rows[0]
+        if source.get("status") not in {"preview", "active"}:
+            return None
+        domains = source.get("allowed_domains")
         if not isinstance(domains, list):
-            return set()
-        return {
+            return None
+        normalized = {
             domain.strip().lower().rstrip(".")
             for domain in domains
             if isinstance(domain, str) and domain.strip()
         }
+        return normalized or None
 
     def start_run(self, source_id: str) -> str:
         rows = self._request(
