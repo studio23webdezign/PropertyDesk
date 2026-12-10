@@ -42,6 +42,8 @@ begin
   update public.pd_retrieval_runs as run
   set status = 'failed',
       finished_at = now(),
+      records_seen = coalesce((job.checkpoint ->> 'records_seen')::integer, 0),
+      records_created = coalesce((job.checkpoint ->> 'records_upserted')::integer, 0),
       error_summary = 'Ingestion worker lease expired after maximum attempts.'
   from public.pd_ingestion_jobs as job
   where run.id = job.retrieval_run_id
