@@ -131,3 +131,52 @@ def search_resources(
         except ValueError:
             pass
     return rows, total
+
+
+def list_provider_records(
+    *,
+    dataset: str | None = None,
+    record_type: str | None = None,
+    municipality_code: str | None = None,
+    province_name: str | None = None,
+    query: str | None = None,
+    financial_year: int | None = None,
+    limit: int = 100,
+    offset: int = 0,
+) -> tuple[list[dict[str, Any]], int]:
+    """Read persisted real provider records through the server-only database role."""
+    params = {
+        "select": (
+            "id,source_id,dataset,record_type,municipality_code,municipality_name,"
+            "province_name,municipality_category,financial_year,financial_period,"
+            "amount_type_code,item_code,item_label,amount,payload,source_url,"
+            "source_last_updated,retrieved_at"
+        ),
+        "order": "municipality_name.asc,financial_year.desc,item_code.asc",
+        "limit": str(limit),
+        "offset": str(offset),
+    }
+    if dataset:
+        params["dataset"] = f"eq.{dataset}"
+    if record_type:
+        params["record_type"] = f"eq.{record_type}"
+    if municipality_code:
+        params["municipality_code"] = f"eq.{municipality_code}"
+    if province_name:
+        params["province_name"] = f"eq.{province_name}"
+    if financial_year is not None:
+        params["financial_year"] = f"eq.{financial_year}"
+    if query:
+        clean_query = re.sub(r"[^a-zA-Z0-9\\s-]", " ", query)
+        clean_query = " ".join(clean_query.split())[:120]
+        if clean_query:
+            params["municipality_name"] = f"ilike.*{clean_query}*"
+
+    rows, content_range = _get_rows("pd_provider_records", params)
+    total = len(rows)
+    if content_range and "/" in content_range:
+        try:
+            total = int(content_range.rsplit("/", 1)[1])
+        except ValueError:
+            pass
+    return rows, total
