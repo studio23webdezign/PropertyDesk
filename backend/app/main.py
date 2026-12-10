@@ -45,7 +45,11 @@ connector_registry.register(EThekwiniPlanningDocumentsConnector())
 connector_registry.register(EThekwiniFewsLinksConnector())
 connector_registry.register(
     ArcGISMapServerConnector(
-
+        source_id="ethekwini-electricity-gis",
+        service_url="https://gis.durban.gov.za/server/rest/services/NERSA_Map_MIL1/MapServer",
+        source_name="eThekwini Municipality — Electricity Supply and Energy GIS",
+    )
+)
 connector_registry.register(
     ArcGISMapServerConnector(
         source_id="ethekwini-infrastructure-gis",
@@ -79,11 +83,6 @@ connector_registry.register(
         source_id="ethekwini-current-cadastral-gis",
         service_url="https://gis.durban.gov.za/server/rest/services/WebViewers/External_Cadastral_Services_Publisher/MapServer",
         source_name="eThekwini Municipality — Current Cadastral and Planning GIS",
-    )
-)
-        source_id="ethekwini-electricity-gis",
-        service_url="https://gis.durban.gov.za/server/rest/services/NERSA_Map_MIL1/MapServer",
-        source_name="eThekwini Municipality — Electricity Supply and Energy GIS",
     )
 )
 connector_registry.register(
