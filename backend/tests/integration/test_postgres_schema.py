@@ -248,7 +248,6 @@ def test_catalogue_privileges_are_server_role_only(pg):
 def test_concurrent_version_writes_leave_exactly_one_current_version(pg):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier
-    from uuid import uuid4
 
     _, resource_id = seed_source_and_resource(pg)
     run_ids = [
