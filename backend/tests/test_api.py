@@ -199,3 +199,38 @@ def test_ingestion_job_status_requires_admin_and_returns_progress(monkeypatch):
     assert response.status_code == 200
     assert response.json()["progress"]["next_page"] == 8
     assert response.json()["status"] == "running"
+
+
+def test_treasury_sync_marks_run_failed_when_job_cannot_be_queued(monkeypatch):
+    from app import main
+
+    monkeypatch.setenv("PROPERTYDESK_ADMIN_TOKEN", "admin-token-value-long-enough-123456")
+    finished = []
+
+    class FakeRepository:
+        def runnable_source_domains(self, source_id):
+            return {"municipaldata.treasury.gov.za"}
+
+        def start_run(self, source_id):
+            return "run-queue-failure"
+
+        def finish_run(self, run_id, **kwargs):
+            finished.append((run_id, kwargs))
+
+    class FakeJobStore:
+        def enqueue(self, source_id, run_id, request_payload):
+            raise DatabaseUnavailable("database internals must not leak")
+
+    monkeypatch.setattr(main, "SupabaseConnectorRepository", FakeRepository)
+    monkeypatch.setattr(main, "IngestionJobStore", FakeJobStore)
+
+    response = client.post(
+        "/api/v1/admin/sources/national-treasury-municipal-finance/sync",
+        json={"include_municipalities": True},
+        headers={"Authorization": "Bearer admin-token-value-long-enough-123456"},
+    )
+
+    assert response.status_code == 503
+    assert "database internals" not in response.text
+    assert finished[0][0] == "run-queue-failure"
+    assert finished[0][1]["status"] == "failed"
