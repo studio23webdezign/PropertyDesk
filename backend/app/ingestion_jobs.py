@@ -88,3 +88,13 @@ class IngestionJobStore:
             "locked_at": None,
             "last_error": error_code[:120],
         })
+
+    def requeue_checkpointed(self, job_id: str, worker_id: str) -> None:
+        """Release a job after a bounded run without consuming a retry attempt."""
+        self.update(job_id, worker_id, {
+            "status": "queued",
+            "available_at": datetime.now(timezone.utc).isoformat(),
+            "locked_by": None,
+            "locked_at": None,
+            "last_error": None,
+        })
