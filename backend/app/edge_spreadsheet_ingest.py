@@ -28,11 +28,21 @@ SOURCE_HOST = "datasets.edge.durban"
 BATCH_SIZE = 50
 MAX_WORKBOOK_BYTES = 25_000_000
 MAX_ROWS = 500_000
+APPROVED_RESOURCE_IDS = {
+    "d8aebd06-6d0d-4aef-8076-e7542691fa1d",  # Monthly building plan approvals
+    "5f9c3685-094a-4562-8eaa-35860ec1ced3",  # Rentable office space
+    "ad0f2369-b9a6-41aa-815a-81851995408b",  # Office vacancy rates
+    "434026e6-7b26-4dc5-9247-13d6ea31697c",  # Electricity use
+    "8b4550c2-5d70-4fc9-8146-93119411c360",  # Electricity use and revenue
+    "45d6ea7a-09b3-4e1a-98d4-f3145811b296",  # N2 traffic counts
+    "0f6ea92c-8dcc-4244-8e80-7cb69ad0de2e",  # M4 traffic counts
+}
 BLOCKED_HEADER_TERMS = (
     "owner", "applicant", "beneficiary", "surname", "firstname", "first_name",
     "last_name", "email", "telephone", "phone", "mobile", "identity", "id_number",
-    "passport", "account_number", " erf ", "erf_number", "property_address",
-    "street_address", "postal_address", "contact_person",
+    "passport", "account_number", " id ", "id_number", "property_id", "property_number",
+    "stand_number", " erf ", "erf_number", "property_address", "street_address",
+    "postal_address", "contact_person",
 )
 
 
@@ -67,6 +77,8 @@ def _validate_headers(headers: list[str]) -> None:
 
 
 def _load_resource(resource_id: str) -> dict[str, Any]:
+    if resource_id not in APPROVED_RESOURCE_IDS:
+        raise ValueError("This EDGE resource is not in the approved first-batch ingestion list.")
     rows, _ = db._get_rows(
         "pd_resources",
         {
@@ -88,6 +100,10 @@ def _load_resource(resource_id: str) -> dict[str, Any]:
         raise ValueError("Resource download URL is outside the approved EDGE host.")
     if str(metadata.get("format", "")).upper() != "XLSX":
         raise ValueError("Only XLSX resources are enabled; legacy XLS remains link-only.")
+    license_id = str(metadata.get("license_id") or "").casefold()
+    license_title = str(metadata.get("license_title") or "").casefold()
+    if "cc-by" not in license_id and "creative commons attribution" not in license_title:
+        raise ValueError("Resource licence is not verified as Creative Commons Attribution; link-only.")
     return row
 
 
