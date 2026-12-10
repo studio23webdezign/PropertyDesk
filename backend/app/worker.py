@@ -224,6 +224,8 @@ def run_worker(*, once: bool = False, max_pages_per_run: int = 10) -> None:
                 break
         except Exception:  # noqa: BLE001 - keep the worker alive after transient queue failures
             LOG.exception("Ingestion queue polling failed")
+            if once:
+                break
             stopping.wait(POLL_SECONDS)
 
     LOG.info("Ingestion worker stopped: %s", worker_id)
