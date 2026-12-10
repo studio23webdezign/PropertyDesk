@@ -63,6 +63,7 @@ class ArcGISMapServerConnector:
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,62}", source_id):
             raise ValueError("Invalid GIS source identifier.")
         self.source_id = source_id
+        self.allowed_hosts = {ETHEKWINI_GIS_HOST}
         self.service_url = service_url.rstrip("/")
         self.source_name = source_name
 
