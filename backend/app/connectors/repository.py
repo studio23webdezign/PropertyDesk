@@ -232,3 +232,75 @@ class SupabaseConnectorRepository:
             payload=payload,
             prefer="resolution=merge-duplicates,return=minimal",
         )
+
+
+    def upsert_provider_records(
+        self,
+        source_id: str,
+        dataset: str,
+        record_type: str,
+        records: list[dict[str, Any]],
+        run_id: str,
+        source_url: str,
+        source_last_updated: str | None = None,
+    ) -> int:
+        import hashlib
+        import json
+
+        if not records:
+            return 0
+
+        payloads = []
+        for record in records:
+            canonical = json.dumps(
+                record, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+            )
+            record_key = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+            def pick(*keys):
+                for key in keys:
+                    value = record.get(key)
+                    if value is not None:
+                        return value
+                return None
+
+            municipality_code = pick("municipality.demarcation_code", "demarcation.code")
+            municipality_name = pick("municipality.name", "demarcation.label")
+            province_name = pick("municipality.province_name")
+            municipality_category = pick("municipality.category")
+            financial_year = pick("financial_year_end.year")
+            financial_period = pick("financial_period.period")
+            amount_type_code = pick("amount_type.code")
+            item_code = pick("item.code", "incexp.code", "capital.code")
+            item_label = pick("item.label", "incexp.label", "capital.label")
+            amount = pick("amount", "amount.sum")
+            payloads.append({
+                "source_id": source_id,
+                "dataset": dataset,
+                "record_key": record_key,
+                "record_type": record_type,
+                "municipality_code": municipality_code,
+                "municipality_name": municipality_name,
+                "province_name": province_name,
+                "municipality_category": municipality_category,
+                "financial_year": financial_year,
+                "financial_period": str(financial_period) if financial_period is not None else None,
+                "amount_type_code": amount_type_code,
+                "item_code": item_code,
+                "item_label": item_label,
+                "amount": amount,
+                "payload": record,
+                "source_url": source_url,
+                "source_last_updated": source_last_updated,
+                "retrieval_run_id": run_id,
+                "retrieved_at": datetime.now(timezone.utc).isoformat(),
+            })
+
+        self._request(
+            "POST",
+            "pd_provider_records",
+            params={"on_conflict": "source_id,dataset,record_key"},
+            payload=payloads,
+            prefer="resolution=merge-duplicates,return=minimal",
+        )
+        return len(payloads)
