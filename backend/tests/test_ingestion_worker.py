@@ -67,6 +67,8 @@ def test_process_job_persists_page_checkpoint_and_completes(monkeypatch):
     assert len(captured["upserts"]) == 1
     assert captured["upserts"][0][0:2] == ("municipalities", "municipality")
     assert captured["finished"][0][1]["status"] == "succeeded"
+    assert captured["finished"][0][1]["records_created"] == 1
+    assert captured["finished"][0][1]["records_updated"] == 0
     final_update = captured["updates"][-1][2]
     assert final_update["status"] == "succeeded"
     assert final_update["checkpoint"]["datasets_processed"] == ["municipalities"]
