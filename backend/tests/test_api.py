@@ -234,3 +234,50 @@ def test_treasury_sync_marks_run_failed_when_job_cannot_be_queued(monkeypatch):
     assert "database internals" not in response.text
     assert finished[0][0] == "run-queue-failure"
     assert finished[0][1]["status"] == "failed"
+
+
+def test_resource_endpoint_exposes_direct_source_and_preview_links(monkeypatch):
+    monkeypatch.setattr(
+        db,
+        "search_resources",
+        lambda *args: ([{
+            "id": "resource-1",
+            "source_id": "ethekwini-edge-open-data",
+            "title": "EDGE dataset — Excel",
+            "description": "Public dataset",
+            "category": "property",
+            "resource_type": "document",
+            "source_url": "https://datasets.edge.durban/resource.xlsx",
+            "access_classification": "free_online_access",
+            "access_notes": "Open original source",
+            "reuse_permission": "unknown",
+            "download_permitted": False,
+            "verification_status": "preview",
+            "retrieved_at": None,
+            "last_verified_at": None,
+            "metadata": {
+                "download_url": "https://datasets.edge.durban/resource.xlsx",
+                "format": "XLSX",
+                "license_id": "cc-by",
+                "license_title": "Creative Commons Attribution",
+                "provider": "eThekwini Municipality / Durban EDGE",
+                "resource_id": "resource-id-123",
+                "package_name": "sample-package",
+                "datastore_active": True,
+            },
+        }], 1),
+    )
+
+    response = client.get("/api/v1/resources?limit=1")
+
+    assert response.status_code == 200
+    item = response.json()["items"][0]
+    assert item["download_url"] == "https://datasets.edge.durban/resource.xlsx"
+    assert item["preview_url"] == (
+        "https://datasets.edge.durban/dataset/sample-package/resource/resource-id-123"
+    )
+    assert item["document_format"] == "XLSX"
+    assert item["license_id"] == "cc-by"
+    assert item["license_title"] == "Creative Commons Attribution"
+    assert item["attribution"] == "eThekwini Municipality / Durban EDGE"
+    assert item["download_permitted"] is False
