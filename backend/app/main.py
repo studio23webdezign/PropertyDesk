@@ -5,7 +5,7 @@ from dataclasses import asdict
 from fastapi import FastAPI, Header, HTTPException, Query
 
 from app import db
-from app.connectors.ethekwini_gis import (
+from app.connectors.durban_edge import DurbanEdgeCKANConnector\nfrom app.connectors.ethekwini_gis import (
     ArcGISMapServerConnector,
     ETHEKWINI_ENVIRONMENTAL_MAPSERVER,
     ETHEKWINI_GIS_HOST,
@@ -36,7 +36,7 @@ SERVICE_NAME = "propertydesk-api"
 
 # Kept for other connectors; persisted source records are served from Supabase.
 connector_registry = ConnectorRegistry()
-connector_registry.register(ArcGISMapServerConnector())
+connector_registry.register(ArcGISMapServerConnector())\nconnector_registry.register(DurbanEdgeCKANConnector())
 connector_registry.register(
     ArcGISMapServerConnector(
         source_id="ethekwini-environmental-gis",
@@ -192,7 +192,7 @@ def discover_source(
 
     repository = SupabaseConnectorRepository()
     approved_hosts = repository.runnable_source_domains(source_id)
-    if approved_hosts != {ETHEKWINI_GIS_HOST}:
+    if approved_hosts != getattr(connector_registry.get(source_id), "allowed_hosts", {ETHEKWINI_GIS_HOST}):
         raise HTTPException(
             status_code=409,
             detail="eThekwini GIS source is not enabled for preview discovery.",
