@@ -52,6 +52,8 @@ def process_job(job: dict[str, Any], store: IngestionJobStore, worker_id: str, *
     dataset_records = int(checkpoint.get("dataset_records", 0))
     records_seen = int(checkpoint.get("records_seen", 0))
     records_upserted = int(checkpoint.get("records_upserted", 0))
+    records_created = int(checkpoint.get("records_created", 0))
+    records_updated = int(checkpoint.get("records_updated", 0))
     processed = list(checkpoint.get("datasets_processed") or [])
     truncated = list(checkpoint.get("truncated_datasets") or [])
     source_updated = dict(checkpoint.get("source_last_updated") or {})
@@ -85,10 +87,18 @@ def process_job(job: dict[str, Any], store: IngestionJobStore, worker_id: str, *
                 record_type = "municipality" if cube == "municipalities" else (
                     "audit_opinion" if cube == "audit_opinions" else "financial_fact"
                 )
-                records_upserted += repository.upsert_provider_records(
+                write_counts = repository.upsert_provider_records(
                     source_id, cube, record_type, rows, run_id,
                     f"{API_ROOT}/cubes/{cube}/facts", source_updated[cube],
                 )
+                if isinstance(write_counts, dict):
+                    records_created += int(write_counts.get("created", 0))
+                    records_updated += int(write_counts.get("updated", 0))
+                    records_upserted += int(write_counts.get("upserted", len(rows)))
+                else:
+                    # Compatibility for older repository adapters: persisted
+                    # count is known, but insert/update classification is not.
+                    records_upserted += int(write_counts)
                 records_seen += len(rows)
                 dataset_records += len(rows)
 
@@ -124,6 +134,8 @@ def process_job(job: dict[str, Any], store: IngestionJobStore, worker_id: str, *
                 "dataset_records": dataset_records,
                 "records_seen": records_seen,
                 "records_upserted": records_upserted,
+                "records_created": records_created,
+                "records_updated": records_updated,
                 "datasets_processed": processed,
                 "truncated_datasets": truncated,
                 "source_last_updated": source_updated,
@@ -148,8 +160,8 @@ def process_job(job: dict[str, Any], store: IngestionJobStore, worker_id: str, *
     status = "partial" if truncated else "succeeded"
     repository.finish_run(
         run_id, status=status, records_seen=records_seen,
-        records_created=records_upserted, records_updated=0,
-        records_skipped=0,
+        records_created=records_created, records_updated=records_updated,
+        records_skipped=max(records_seen - records_upserted, 0),
         error_summary="One or more datasets reached the configured record cap." if truncated else None,
     )
     store.update(job_id, worker_id, {
@@ -212,8 +224,12 @@ def run_worker(*, once: bool = False, max_pages_per_run: int = 10) -> None:
                         SupabaseConnectorRepository().finish_run(
                             str(run_id), status="failed",
                             records_seen=int(checkpoint.get("records_seen", 0)),
-                            records_created=int(checkpoint.get("records_upserted", 0)),
-                            records_updated=0, records_skipped=0,
+                            records_created=int(checkpoint.get("records_created", 0)),
+                            records_updated=int(checkpoint.get("records_updated", 0)),
+                            records_skipped=max(
+                                int(checkpoint.get("records_seen", 0))
+                                - int(checkpoint.get("records_upserted", 0)), 0
+                            ),
                             error_summary=f"Ingestion worker failed: {code}.",
                         )
                     store.update(str(job["id"]), worker_id, {
