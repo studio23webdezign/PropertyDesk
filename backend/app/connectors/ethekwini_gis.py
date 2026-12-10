@@ -17,6 +17,10 @@ ETHEKWINI_CADASTRAL_MAPSERVER = (
     "https://gis.durban.gov.za/server/rest/services/"
     "WebViewers/EXT_Cadastral/MapServer"
 )
+ETHEKWINI_ENVIRONMENTAL_MAPSERVER = (
+    "https://gis.durban.gov.za/server/rest/services/"
+    "WebViewers/Environmental_Services_Publisher/MapServer"
+)
 MAX_ARCGIS_LAYERS = 250
 MAX_ARCGIS_FIELDS = 250
 

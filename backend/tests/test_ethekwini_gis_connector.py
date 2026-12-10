@@ -4,7 +4,10 @@ import httpx
 import pytest
 
 from app.connectors.http import SafeHttpClient, SourceFetchError
-from app.connectors.ethekwini_gis import ArcGISMapServerConnector
+from app.connectors.ethekwini_gis import (
+    ArcGISMapServerConnector,
+    ETHEKWINI_ENVIRONMENTAL_MAPSERVER,
+)
 
 
 BASE = "https://gis.durban.gov.za/server/rest/services/Test/MapServer"
@@ -88,3 +91,15 @@ def test_rejects_unapproved_service_host():
         ArcGISMapServerConnector(
             service_url="https://example.com/server/rest/services/Test/MapServer"
         )
+
+
+def test_environmental_service_has_distinct_source_identity():
+    connector = ArcGISMapServerConnector(
+        source_id="ethekwini-environmental-gis",
+        service_url=ETHEKWINI_ENVIRONMENTAL_MAPSERVER,
+        source_name="eThekwini Municipality — Environmental Services GIS",
+    )
+    summary = connector.describe()
+    assert summary.source_id == "ethekwini-environmental-gis"
+    assert summary.name.endswith("Environmental Services GIS")
+    assert connector.service_url == ETHEKWINI_ENVIRONMENTAL_MAPSERVER
