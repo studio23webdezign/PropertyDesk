@@ -7,7 +7,6 @@ from fastapi import FastAPI, Header, HTTPException, Query
 from app import db
 from app.connectors.ethekwini_gis import (
     ArcGISMapServerConnector,
-    ETHEKWINI_CADASTRAL_MAPSERVER,
     ETHEKWINI_ENVIRONMENTAL_MAPSERVER,
     ETHEKWINI_GIS_HOST,
 )
