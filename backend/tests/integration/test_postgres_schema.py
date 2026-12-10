@@ -215,3 +215,79 @@ def test_catalogue_constraints_reject_unknown_source_status(pg):
                'https://data.example.gov.za', 'public_web', 'unapproved')
             """
         )
+
+
+def test_catalogue_privileges_are_server_role_only(pg):
+    permissions = pg.execute(
+        """
+        select
+          has_table_privilege('anon', 'public.pd_resources', 'select'),
+          has_table_privilege('authenticated', 'public.pd_resources', 'select'),
+          has_table_privilege('service_role', 'public.pd_resources', 'select'),
+          has_function_privilege(
+            'anon',
+            'public.pd_record_resource_version(uuid, uuid, text, text, timestamp with time zone)',
+            'execute'
+          ),
+          has_function_privilege(
+            'authenticated',
+            'public.pd_record_resource_version(uuid, uuid, text, text, timestamp with time zone)',
+            'execute'
+          ),
+          has_function_privilege(
+            'service_role',
+            'public.pd_record_resource_version(uuid, uuid, text, text, timestamp with time zone)',
+            'execute'
+          )
+        """
+    ).fetchone()
+
+    assert permissions == (False, False, True, False, False, True)
+
+
+def test_concurrent_version_writes_leave_exactly_one_current_version(pg):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from uuid import uuid4
+
+    _, resource_id = seed_source_and_resource(pg)
+    run_ids = [
+        pg.execute(
+            """
+            insert into public.pd_retrieval_runs (source_id, status)
+            values ('integration-source', 'running')
+            returning id
+            """
+        ).fetchone()[0]
+        for _ in range(2)
+    ]
+    pg.commit()
+
+    barrier = Barrier(2)
+
+    def write_version(index):
+        content_hash = str(index + 1) * 64
+        with psycopg.connect(TEST_DATABASE_URL) as connection:
+            barrier.wait(timeout=10)
+            return connection.execute(
+                """
+                select public.pd_record_resource_version(%s, %s, %s, null, null)
+                """,
+                (resource_id, run_ids[index], content_hash),
+            ).fetchone()[0]
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(write_version, range(2)))
+
+    assert all(results)
+    versions = pg.execute(
+        """
+        select content_hash, is_current
+        from public.pd_resource_versions
+        where resource_id = %s
+        """,
+        (resource_id,),
+    ).fetchall()
+    assert len(versions) == 2
+    assert sum(1 for _, is_current in versions if is_current) == 1
+    assert sum(1 for _, is_current in versions if not is_current) == 1
