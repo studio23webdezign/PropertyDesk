@@ -238,7 +238,7 @@ def main() -> None:
         repository.finish_run(
             run_id, status="failed", records_seen=0, records_created=0,
             records_updated=0, records_skipped=0,
-            error_summary="EDGE spreadsheet ingestion failed; resume from the last completed 50-row batch.",
+            error_summary="EDGE spreadsheet ingestion failed; rerunning from row 2 is safe because record keys are deterministic.",
         )
         raise
     print(json.dumps({"run_id": run_id, **result}, indent=2))
