@@ -32,7 +32,7 @@ def migrated_database():
             $roles$;
             """
         )
-        for migration in sorted(MIGRATIONS_DIR.glob("000[1-4]_*.sql")):
+        for migration in sorted(MIGRATIONS_DIR.glob("000[1-5]_*.sql")):
             conn.execute(migration.read_text(encoding="utf-8"), prepare=False)
 
     return TEST_DATABASE_URL
@@ -303,3 +303,152 @@ def test_concurrent_version_writes_leave_exactly_one_current_version(pg):
     assert len(versions) == 2
     assert sum(1 for _, is_current in versions if is_current) == 1
     assert sum(1 for _, is_current in versions if not is_current) == 1
+
+
+def test_atomic_connector_rpc_persists_resource_and_document_together(pg):
+    pg.execute(
+        """
+        insert into public.pd_sources
+          (source_id, name, category, base_url, access_mode, status)
+        values
+          ('atomic-source', 'Atomic Source', 'geography',
+           'https://data.example.gov.za', 'public_web', 'preview')
+        """
+    )
+    resource = {
+        "title": "Atomic document",
+        "description": "Persisted with its metadata",
+        "category": "geography",
+        "resource_type": "document",
+        "source_url": "https://data.example.gov.za/atomic.pdf",
+        "access_classification": "free_online_access",
+        "reuse_permission": "unknown",
+        "download_permitted": False,
+        "metadata": {"provider": "integration"},
+    }
+    result = pg.execute(
+        """
+        select * from public.pd_upsert_connector_resource(
+          'atomic-source', 'atomic-1', %s::jsonb, true
+        )
+        """,
+        (psycopg.types.json.Jsonb(resource),),
+    ).fetchone()
+
+    assert result[1] == "created"
+    counts = pg.execute(
+        """
+        select
+          (select count(*) from public.pd_resources where id = %s),
+          (select count(*) from public.pd_documents where resource_id = %s)
+        """,
+        (result[0], result[0]),
+    ).fetchone()
+    assert counts == (1, 1)
+
+
+def test_atomic_connector_rpc_rolls_back_resource_when_document_write_fails(pg):
+    pg.execute(
+        """
+        insert into public.pd_sources
+          (source_id, name, category, base_url, access_mode, status)
+        values
+          ('rollback-source', 'Rollback Source', 'geography',
+           'https://data.example.gov.za', 'public_web', 'preview')
+        """
+    )
+    pg.execute(
+        """
+        create function public.fail_document_insert()
+        returns trigger language plpgsql as $$
+        begin
+          raise exception 'forced document insert failure';
+        end;
+        $$
+        """
+    )
+    pg.execute(
+        """
+        create trigger fail_document_insert
+        before insert on public.pd_documents
+        for each row execute function public.fail_document_insert()
+        """
+    )
+    resource = {
+        "title": "Must roll back",
+        "category": "geography",
+        "resource_type": "document",
+        "source_url": "https://data.example.gov.za/fail.pdf",
+        "access_classification": "free_online_access",
+        "reuse_permission": "unknown",
+        "download_permitted": False,
+        "metadata": {},
+    }
+    with pytest.raises(psycopg.errors.RaiseException, match="forced document insert failure"):
+        pg.execute(
+            """
+            select * from public.pd_upsert_connector_resource(
+              'rollback-source', 'rollback-1', %s::jsonb, true
+            )
+            """,
+            (psycopg.types.json.Jsonb(resource),),
+        )
+    count = pg.execute(
+        "select count(*) from public.pd_resources where source_id = 'rollback-source' and external_id = 'rollback-1'"
+    ).fetchone()[0]
+    assert count == 0
+
+
+def test_concurrent_atomic_upserts_create_one_resource_and_one_document(pg):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    pg.execute(
+        """
+        insert into public.pd_sources
+          (source_id, name, category, base_url, access_mode, status)
+        values
+          ('concurrent-upsert-source', 'Concurrent Source', 'geography',
+           'https://data.example.gov.za', 'public_web', 'preview')
+        """
+    )
+    pg.commit()
+    barrier = Barrier(2)
+    resource = {
+        "title": "Concurrent document",
+        "category": "geography",
+        "resource_type": "document",
+        "source_url": "https://data.example.gov.za/concurrent.pdf",
+        "access_classification": "free_online_access",
+        "reuse_permission": "unknown",
+        "download_permitted": False,
+        "metadata": {},
+    }
+
+    def upsert(_):
+        with psycopg.connect(TEST_DATABASE_URL) as connection:
+            barrier.wait(timeout=10)
+            return connection.execute(
+                """
+                select * from public.pd_upsert_connector_resource(
+                  'concurrent-upsert-source', 'same-external-id', %s::jsonb, true
+                )
+                """,
+                (psycopg.types.json.Jsonb(resource),),
+            ).fetchone()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(upsert, range(2)))
+
+    assert {row[1] for row in results} == {"created", "unchanged"}
+    assert len({row[0] for row in results}) == 1
+    counts = pg.execute(
+        """
+        select
+          (select count(*) from public.pd_resources
+           where source_id = 'concurrent-upsert-source' and external_id = 'same-external-id'),
+          (select count(*) from public.pd_documents
+           where document_url = 'https://data.example.gov.za/concurrent.pdf')
+        """
+    ).fetchone()
+    assert counts == (1, 1)
