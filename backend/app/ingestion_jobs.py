@@ -57,7 +57,7 @@ class IngestionJobStore:
             "GET",
             "pd_ingestion_jobs",
             params={
-                "select": "id,source_id,retrieval_run_id,status,progress,last_error,attempts,created_at,updated_at,finished_at",
+                "select": "id,source_id,retrieval_run_id,status,checkpoint,progress,last_error,attempts,max_attempts,created_at,updated_at,finished_at",
                 "id": f"eq.{job_id}",
                 "limit": "1",
             },
