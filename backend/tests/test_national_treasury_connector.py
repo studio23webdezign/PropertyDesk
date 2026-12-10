@@ -144,3 +144,60 @@ def test_fact_retrieval_rejects_provider_errors():
     with client_for(lambda request: httpx.Response(503, json={})) as client:
         with pytest.raises(SourceFetchError):
             NationalTreasuryConnector().fetch_facts_page(client, "incexp_v2")
+
+
+def test_iter_facts_reports_truncation_when_provider_total_exceeds_cap():
+    calls = []
+
+    def handler(request):
+        query = parse_qs(request.url.query.decode())
+        page = int(query["page"][0])
+        calls.append(page)
+        return httpx.Response(200, json={
+            "status": "ok",
+            "page": page,
+            "page_size": 2,
+            "total_fact_count": 5,
+            "data": [{"id": page * 2}, {"id": page * 2 + 1}],
+        })
+
+    stats = {}
+    with client_for(handler) as client:
+        rows = list(NationalTreasuryConnector().iter_facts(
+            client, "incexp_v2", max_records=4, stats=stats
+        ))
+
+    assert len(rows) == 4
+    assert stats == {
+        "total_fact_count": 5,
+        "records_yielded": 4,
+        "truncated": True,
+    }
+    assert calls == [1, 2]
+
+
+def test_iter_facts_probes_next_page_when_provider_total_is_missing():
+    calls = []
+
+    def handler(request):
+        query = parse_qs(request.url.query.decode())
+        page = int(query["page"][0])
+        calls.append((page, int(query["pagesize"][0])))
+        rows = [{"id": 1}, {"id": 2}] if page == 1 else [{"id": 3}]
+        return httpx.Response(200, json={
+            "status": "ok",
+            "page": page,
+            "page_size": len(rows),
+            "data": rows,
+        })
+
+    stats = {}
+    with client_for(handler) as client:
+        rows = list(NationalTreasuryConnector().iter_facts(
+            client, "capital_v2", max_records=2, stats=stats
+        ))
+
+    assert len(rows) == 2
+    assert stats["truncated"] is True
+    assert stats["records_yielded"] == 2
+    assert calls == [(1, 2), (2, 1)]
