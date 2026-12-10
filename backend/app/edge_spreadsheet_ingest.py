@@ -207,16 +207,25 @@ def main() -> None:
         return
     for sheet in report:
         _validate_headers(sheet["headers"])
-    run_rows, _ = db._get_rows(
-        "pd_retrieval_runs",
-        {"select": "id", "source_id": f"eq.{SOURCE_ID}", "limit": "1", "order": "started_at.desc"},
-    )
-    if not run_rows:
-        raise ValueError("No retrieval run exists for EDGE. Run source discovery before ingestion.")
-    result = ingest_workbook(
-        response.content, resource=resource, run_id=run_rows[0]["id"], start_row=args.start_row,
-    )
-    print(json.dumps(result, indent=2))
+    repository = SupabaseConnectorRepository()
+    run_id = repository.start_run(SOURCE_ID)
+    try:
+        result = ingest_workbook(
+            response.content, resource=resource, run_id=run_id, start_row=args.start_row,
+        )
+        repository.finish_run(
+            run_id, status="succeeded", records_seen=result["records_seen"],
+            records_created=result["created"], records_updated=result["updated"],
+            records_skipped=max(result["records_seen"] - result["records_upserted"], 0),
+        )
+    except Exception:
+        repository.finish_run(
+            run_id, status="failed", records_seen=0, records_created=0,
+            records_updated=0, records_skipped=0,
+            error_summary="EDGE spreadsheet ingestion failed; resume from the last completed 50-row batch.",
+        )
+        raise
+    print(json.dumps({"run_id": run_id, **result}, indent=2))
 
 
 if __name__ == "__main__":
