@@ -32,7 +32,7 @@ def migrated_database():
             $roles$;
             """
         )
-        for migration in sorted(MIGRATIONS_DIR.glob("000[1-5]_*.sql")):
+        for migration in sorted(MIGRATIONS_DIR.glob("000[1-9]_*.sql")):
             conn.execute(migration.read_text(encoding="utf-8"), prepare=False)
 
     return TEST_DATABASE_URL
@@ -47,17 +47,18 @@ def pg(migrated_database):
             conn.rollback()
 
 
-def seed_source_and_resource(pg):
+def seed_source_and_resource(pg, source_id='integration-source'):
     source = pg.execute(
         """
         insert into public.pd_sources
           (source_id, name, category, base_url, access_mode, status, allowed_domains)
         values
-          ('integration-source', 'Integration Source', 'geography',
+          (%s, 'Integration Source', 'geography',
            'https://data.example.gov.za', 'public_web', 'preview',
            array['data.example.gov.za'])
         returning source_id
-        """
+        """,
+        (source_id,),
     ).fetchone()[0]
 
     resource = pg.execute(
@@ -85,12 +86,12 @@ def test_migrations_create_server_only_rls_tables(pg):
           and relname in (
             'pd_sources', 'pd_resources', 'pd_documents',
             'pd_resource_versions', 'pd_retrieval_runs',
-            'pd_geographic_areas', 'pd_resource_geographic_coverage'
+            'pd_geographic_areas', 'pd_resource_geographic_coverage', 'pd_provider_records', 'pd_ingestion_jobs'
           )
         """
     ).fetchall()
 
-    assert len(rows) == 7
+    assert len(rows) == 9
     assert all(enabled for _, enabled in rows)
 
 
@@ -453,3 +454,175 @@ def test_concurrent_atomic_upserts_create_one_resource_and_one_document(pg):
         """
     ).fetchone()
     assert counts == (1, 1)
+
+
+
+def test_ingestion_job_queue_is_server_only_and_function_search_path_is_pinned(pg):
+    table_permissions = pg.execute(
+        """
+        select relrowsecurity,
+          has_table_privilege('anon', 'public.pd_ingestion_jobs', 'select'),
+          has_table_privilege('authenticated', 'public.pd_ingestion_jobs', 'select'),
+          has_table_privilege('service_role', 'public.pd_ingestion_jobs', 'select')
+        from pg_class
+        where oid = 'public.pd_ingestion_jobs'::regclass
+        """
+    ).fetchone()
+    assert table_permissions == (True, False, False, True)
+
+    function_permissions = pg.execute(
+        """
+        select
+          has_function_privilege('anon', 'public.pd_claim_ingestion_job(text, integer)', 'execute'),
+          has_function_privilege('authenticated', 'public.pd_claim_ingestion_job(text, integer)', 'execute'),
+          has_function_privilege('service_role', 'public.pd_claim_ingestion_job(text, integer)', 'execute')
+        """
+    ).fetchone()
+    assert function_permissions == (False, False, True)
+
+    settings = pg.execute(
+        """
+        select proconfig from pg_proc
+        where oid = 'public.pd_claim_ingestion_job(text, integer)'::regprocedure
+        """
+    ).fetchone()[0]
+    assert any(value.startswith("search_path=pg_catalog, public") for value in settings)
+
+
+
+def test_ingestion_attempts_ignore_checkpoint_continuations_but_count_retries(pg):
+    source, _ = seed_source_and_resource(pg, 'attempt-count-source')
+    job_id = pg.execute(
+        """
+        insert into public.pd_ingestion_jobs (source_id, job_type, status)
+        values (%s, 'national_treasury_sync', 'queued')
+        returning id
+        """,
+        (source,),
+    ).fetchone()[0]
+
+    first_claim = pg.execute(
+        "select attempts from public.pd_claim_ingestion_job('worker-first', 180)"
+    ).fetchone()[0]
+    assert first_claim == 1
+
+    # A bounded worker run releases its checkpointed job without an error.
+    pg.execute(
+        """
+        update public.pd_ingestion_jobs
+        set status = 'queued', locked_by = null, locked_at = null, last_error = null
+        where id = %s
+        """,
+        (job_id,),
+    )
+    continuation_claim = pg.execute(
+        "select attempts from public.pd_claim_ingestion_job('worker-continuation', 180)"
+    ).fetchone()[0]
+    assert continuation_claim == 1
+
+    # A real failed attempt is released with last_error and consumes a retry.
+    pg.execute(
+        """
+        update public.pd_ingestion_jobs
+        set status = 'queued', locked_by = null, locked_at = null,
+            last_error = 'database_unavailable'
+        where id = %s
+        """,
+        (job_id,),
+    )
+    retry_claim = pg.execute(
+        "select attempts from public.pd_claim_ingestion_job('worker-retry', 180)"
+    ).fetchone()[0]
+    assert retry_claim == 2
+
+
+def test_ingestion_job_claim_reclaims_expired_lease(pg):
+    source, _ = seed_source_and_resource(pg, 'lease-reclaim-source')
+    job_id = pg.execute(
+        """
+        insert into public.pd_ingestion_jobs
+          (source_id, job_type, status, locked_by, locked_at, attempts)
+        values (%s, 'national_treasury_sync', 'running', 'worker-old',
+                now() - interval '10 minutes', 1)
+        returning id
+        """,
+        (source,),
+    ).fetchone()[0]
+
+    claimed = pg.execute(
+        "select id, status, locked_by, attempts from public.pd_claim_ingestion_job('worker-new', 30)"
+    ).fetchone()
+
+    assert claimed == (job_id, "running", "worker-new", 2)
+
+
+def test_concurrent_ingestion_claims_never_return_the_same_job(pg):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    source, _ = seed_source_and_resource(pg, 'concurrent-claim-source')
+    for index in range(2):
+        pg.execute(
+            """
+            insert into public.pd_ingestion_jobs (source_id, job_type, status)
+            values (%s, 'national_treasury_sync', 'queued')
+            """,
+            (source,),
+        )
+    pg.commit()
+    barrier = Barrier(2)
+
+    def claim(worker):
+        with psycopg.connect(TEST_DATABASE_URL) as connection:
+            barrier.wait(timeout=10)
+            row = connection.execute(
+                "select id from public.pd_claim_ingestion_job(%s, 180)",
+                (worker,),
+            ).fetchone()
+            return row[0] if row else None
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        claimed = list(executor.map(claim, ["worker-a", "worker-b"]))
+
+    assert all(claimed)
+    assert len(set(claimed)) == 2
+
+
+def test_exhausted_expired_ingestion_job_and_run_are_marked_failed(pg):
+    source, _ = seed_source_and_resource(pg, 'exhausted-lease-source')
+    run_id = pg.execute(
+        """
+        insert into public.pd_retrieval_runs (source_id, status)
+        values (%s, 'running') returning id
+        """,
+        (source,),
+    ).fetchone()[0]
+    job_id = pg.execute(
+        """
+        insert into public.pd_ingestion_jobs
+          (source_id, retrieval_run_id, job_type, status, attempts, max_attempts,
+           locked_by, locked_at, checkpoint)
+        values (%s, %s, 'national_treasury_sync', 'running', 2, 2,
+                'worker-dead', now() - interval '10 minutes',
+                '{"records_seen": 900, "records_upserted": 875, "records_created": 875, "records_updated": 0}'::jsonb)
+        returning id
+        """,
+        (source, run_id),
+    ).fetchone()[0]
+
+    claimed = pg.execute(
+        "select id from public.pd_claim_ingestion_job('worker-next', 30)"
+    ).fetchone()
+    assert claimed is None
+
+    job = pg.execute(
+        "select status, last_error from public.pd_ingestion_jobs where id = %s",
+        (job_id,),
+    ).fetchone()
+    run = pg.execute(
+        "select status, records_seen, records_created, error_summary from public.pd_retrieval_runs where id = %s",
+        (run_id,),
+    ).fetchone()
+    assert job == ("failed", "worker_lease_expired_max_attempts")
+    assert run[0:3] == ("failed", 900, 875)
+    assert "lease expired" in run[3]

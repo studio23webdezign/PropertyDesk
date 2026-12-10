@@ -145,6 +145,40 @@ class ResourceSummary(BaseModel):
     ]
     retrieved_at: datetime | None = None
     last_verified_at: datetime | None = None
+    download_url: str | None = None
+    preview_url: str | None = None
+    document_format: str | None = None
+    license_id: str | None = None
+    license_title: str | None = None
+    attribution: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def expose_safe_resource_links(cls, value):
+        if not isinstance(value, dict):
+            return value
+        row = dict(value)
+        metadata = row.pop("metadata", None)
+        if not isinstance(metadata, dict):
+            metadata = {}
+        download_url = metadata.get("download_url")
+        if isinstance(download_url, str) and download_url.startswith("https://"):
+            row["download_url"] = download_url
+        resource_id = metadata.get("resource_id")
+        package_name = metadata.get("package_name")
+        if metadata.get("datastore_active") is True and isinstance(resource_id, str) and isinstance(package_name, str):
+            from urllib.parse import quote
+            row["preview_url"] = (
+                "https://datasets.edge.durban/dataset/"
+                + quote(package_name, safe="")
+                + "/resource/"
+                + quote(resource_id, safe="")
+            )
+        row["document_format"] = metadata.get("format")
+        row["license_id"] = metadata.get("license_id")
+        row["license_title"] = metadata.get("license_title")
+        row["attribution"] = metadata.get("provider")
+        return row
 
 
 class ResourceListResponse(BaseModel):
@@ -174,6 +208,8 @@ class TreasurySyncRequest(BaseModel):
     def require_municipality_for_financial_data(self):
         if self.datasets and not self.municipality_code:
             raise ValueError("municipality_code is required when requesting financial datasets.")
+        if not self.include_municipalities and not self.datasets:
+            raise ValueError("At least one municipality or financial dataset must be requested.")
         return self
 
 
@@ -189,8 +225,41 @@ class TreasurySyncResponse(BaseModel):
     source_last_updated: dict[str, str | None] = Field(default_factory=dict)
 
 
+
+class ConnectorRunResponse(BaseModel):
+    source_id: str
+    run_id: str
+    status: Literal["succeeded", "failed"]
+    records_seen: int
+    records_created: int
+    records_updated: int
+    records_skipped: int
+    versions_created: int
+
+
 class ProviderRecordListResponse(BaseModel):
     items: list[dict]
     count: int
     limit: int
     offset: int
+
+
+class TreasurySyncQueuedResponse(BaseModel):
+    job_id: str
+    run_id: str
+    source_id: str
+    status: Literal["queued"]
+    status_url: str
+
+
+class IngestionJobStatusResponse(BaseModel):
+    id: str
+    source_id: str
+    retrieval_run_id: str | None = None
+    status: Literal["queued", "running", "succeeded", "partial", "failed", "cancelled"]
+    progress: dict = Field(default_factory=dict)
+    last_error: str | None = None
+    attempts: int
+    created_at: datetime
+    updated_at: datetime
+    finished_at: datetime | None = None

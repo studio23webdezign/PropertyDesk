@@ -3,7 +3,10 @@ import pytest
 
 from app import db
 from app.connectors.models import ConnectorResource
-from app.connectors.repository import SupabaseConnectorRepository
+from app.connectors.repository import (
+    EXISTING_RECORD_LOOKUP_BATCH_SIZE,
+    SupabaseConnectorRepository,
+)
 
 
 def make_resource(*, resource_type="map"):
@@ -62,7 +65,6 @@ def test_planned_source_has_no_runnable_policy(monkeypatch):
 def test_missing_source_has_no_runnable_policy(monkeypatch):
     def handler(method, url, **kwargs):
         return response(method, url, [])
-
     configure_repository(monkeypatch, handler)
     assert SupabaseConnectorRepository().runnable_source_domains("missing") is None
 
@@ -121,8 +123,12 @@ def test_atomic_upsert_rejects_unknown_persistence_state(monkeypatch):
 
 def test_provider_record_batch_upsert_sends_real_payload_and_stable_key(monkeypatch):
     captured = {}
+    requests = []
 
     def handler(method, url, **kwargs):
+        requests.append((method, url, kwargs))
+        if method == "GET":
+            return response(method, url, [], status=200)
         captured.update(method=method, url=url, **kwargs)
         return response(method, url, None, status=204)
 
@@ -148,7 +154,9 @@ def test_provider_record_batch_upsert_sends_real_payload_and_stable_key(monkeypa
         "2026-06",
     )
 
-    assert count == 1
+    assert count == {"created": 1, "updated": 0, "upserted": 1}
+    assert requests[0][0] == "GET"
+    assert requests[0][1].endswith("/pd_provider_records")
     assert captured["method"] == "POST"
     assert captured["url"].endswith("/pd_provider_records")
     assert captured["params"]["on_conflict"] == "source_id,dataset,record_key"
@@ -160,6 +168,47 @@ def test_provider_record_batch_upsert_sends_real_payload_and_stable_key(monkeypa
     assert payload["amount"] == 123456
     assert payload["payload"] == record
     assert payload["source_last_updated"] == "2026-06"
+
+
+def test_provider_record_lookup_batches_large_key_sets(monkeypatch):
+    get_batches = []
+    posted_payload = {}
+
+    def handler(method, url, **kwargs):
+        if method == "GET":
+            key_filter = kwargs["params"]["record_key"]
+            batch = key_filter.removeprefix("in.(").removesuffix(")").split(",")
+            get_batches.append(batch)
+            return response(method, url, [])
+        posted_payload["records"] = kwargs["json"]
+        return response(method, url, None, status=204)
+
+    configure_repository(monkeypatch, handler)
+    records = [
+        {
+            "municipality.demarcation_code": "ETH",
+            "financial_year_end.year": 2026,
+            "financial_period.period": str(index),
+            "amount_type.code": "ACT",
+            "item.code": f"{index:04d}",
+            "amount": index,
+        }
+        for index in range(EXISTING_RECORD_LOOKUP_BATCH_SIZE * 2 + 7)
+    ]
+
+    result = SupabaseConnectorRepository().upsert_provider_records(
+        "national-treasury-municipal-finance",
+        "incexp_v2",
+        "financial_fact",
+        records,
+        "run-2",
+        "https://municipaldata.treasury.gov.za/api/cubes/incexp_v2/facts",
+    )
+
+    assert [len(batch) for batch in get_batches] == [50, 50, 7]
+    assert all(len(batch) <= EXISTING_RECORD_LOOKUP_BATCH_SIZE for batch in get_batches)
+    assert len(posted_payload["records"]) == len(records)
+    assert result == {"created": len(records), "updated": 0, "upserted": len(records)}
 
 
 def test_provider_record_key_ignores_changed_amount():

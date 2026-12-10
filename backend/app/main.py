@@ -1,19 +1,25 @@
 import os
 import secrets
+from dataclasses import asdict
 
 from fastapi import FastAPI, Header, HTTPException, Query
 
 from app import db
-from app.connectors.http import SafeHttpClient, SourceFetchError
-from app.connectors.national_treasury import (
-    API_HOST,
-    API_ROOT,
-    MAX_SYNC_RECORDS,
-    NationalTreasuryConnector,
+from app.connectors.durban_edge import DurbanEdgeCKANConnector
+from app.connectors.ethekwini_planning_documents import EThekwiniPlanningDocumentsConnector
+from app.connectors.ethekwini_fews_links import EThekwiniFewsLinksConnector
+from app.connectors.ethekwini_gis import (
+    ArcGISMapServerConnector,
+    ETHEKWINI_ENVIRONMENTAL_MAPSERVER,
+    ETHEKWINI_GIS_HOST,
 )
+from app.connectors.http import SafeHttpClient
+from app.connectors.national_treasury import API_HOST
+from app.connectors.runner import ConnectorRunFailed, ConnectorRunner
 from app.connectors.registry import ConnectorRegistry
 from app.connectors.repository import SupabaseConnectorRepository
 from app.db import DatabaseConflict, DatabaseUnavailable
+from app.ingestion_jobs import IngestionJobStore
 from app.schemas import (
     HealthResponse,
     ProviderRecordListResponse,
@@ -23,7 +29,9 @@ from app.schemas import (
     SourceRegistrationRequest,
     SourceSummary,
     TreasurySyncRequest,
-    TreasurySyncResponse,
+    TreasurySyncQueuedResponse,
+    IngestionJobStatusResponse,
+    ConnectorRunResponse,
 )
 
 API_VERSION = "v1"
@@ -31,7 +39,59 @@ SERVICE_NAME = "propertydesk-api"
 
 # Kept for other connectors; persisted source records are served from Supabase.
 connector_registry = ConnectorRegistry()
-treasury_connector = NationalTreasuryConnector()
+connector_registry.register(ArcGISMapServerConnector())
+connector_registry.register(DurbanEdgeCKANConnector())
+connector_registry.register(EThekwiniPlanningDocumentsConnector())
+connector_registry.register(EThekwiniFewsLinksConnector())
+connector_registry.register(
+    ArcGISMapServerConnector(
+        source_id="ethekwini-electricity-gis",
+        service_url="https://gis.durban.gov.za/server/rest/services/NERSA_Map_MIL1/MapServer",
+        source_name="eThekwini Municipality — Electricity Supply and Energy GIS",
+    )
+)
+connector_registry.register(
+    ArcGISMapServerConnector(
+        source_id="ethekwini-infrastructure-gis",
+        service_url="https://gis.durban.gov.za/server/rest/services/WebViewers/Infrastructural_Services_Publisher/MapServer",
+        source_name="eThekwini Municipality — Water, Sanitation, Stormwater and Infrastructure GIS",
+    )
+)
+connector_registry.register(
+    ArcGISMapServerConnector(
+        source_id="ethekwini-social-services-gis",
+        service_url="https://gis.durban.gov.za/server/rest/services/WebViewers/Social_Services_Publisher/MapServer",
+        source_name="eThekwini Municipality — Social Facilities and Transport GIS",
+    )
+)
+connector_registry.register(
+    ArcGISMapServerConnector(
+        source_id="ethekwini-open-spaces-gis",
+        service_url="https://gis.durban.gov.za/server/rest/services/WebViewers/Open_Spaces/MapServer",
+        source_name="eThekwini Municipality — Open Spaces and Municipal Land GIS",
+    )
+)
+connector_registry.register(
+    ArcGISMapServerConnector(
+        source_id="ethekwini-roads-gis",
+        service_url="https://gis.durban.gov.za/server/rest/services/MapServices/Roads/MapServer",
+        source_name="eThekwini Municipality — Roads GIS",
+    )
+)
+connector_registry.register(
+    ArcGISMapServerConnector(
+        source_id="ethekwini-current-cadastral-gis",
+        service_url="https://gis.durban.gov.za/server/rest/services/WebViewers/External_Cadastral_Services_Publisher/MapServer",
+        source_name="eThekwini Municipality — Current Cadastral and Planning GIS",
+    )
+)
+connector_registry.register(
+    ArcGISMapServerConnector(
+        source_id="ethekwini-environmental-gis",
+        service_url=ETHEKWINI_ENVIRONMENTAL_MAPSERVER,
+        source_name="eThekwini Municipality — Environmental Services GIS",
+    )
+)
 
 app = FastAPI(
     title="PropertyDesk API",
@@ -94,15 +154,16 @@ def register_source(
 
 @app.post(
     "/api/v1/admin/sources/{source_id}/sync",
-    response_model=TreasurySyncResponse,
+    response_model=TreasurySyncQueuedResponse,
+    status_code=202,
     tags=["admin"],
 )
 def sync_treasury_source(
     source_id: str,
     request: TreasurySyncRequest,
     authorization: str | None = Header(default=None),
-) -> TreasurySyncResponse:
-    """Fetch real Treasury catalogue/facts and persist them in Supabase."""
+) -> TreasurySyncQueuedResponse:
+    """Queue Treasury retrieval and return immediately; a worker performs the sync."""
     _require_admin_token(authorization)
     expected_source_id = "national-treasury-municipal-finance"
     if source_id != expected_source_id:
@@ -116,131 +177,104 @@ def sync_treasury_source(
             detail="National Treasury source is not enabled for preview retrieval.",
         )
 
+    if request.datasets:
+        try:
+            existing, _ = db.list_provider_records(
+                dataset="municipalities",
+                record_type="municipality",
+                municipality_code=request.municipality_code,
+                limit=1,
+            )
+        except DatabaseUnavailable:
+            raise HTTPException(status_code=503, detail="Could not validate the municipality code.")
+        if not existing:
+            raise HTTPException(
+                status_code=404,
+                detail="Municipality code was not found in the live Treasury municipality catalogue.",
+            )
+
     try:
         run_id = repository.start_run(source_id)
     except DatabaseUnavailable:
         raise HTTPException(status_code=503, detail="Could not start the data retrieval run.")
 
-    records_seen = records_upserted = 0
-    datasets_processed: list[str] = []
-    source_last_updated: dict[str, str | None] = {}
-    truncated_datasets: list[str] = []
     try:
-        with SafeHttpClient({API_HOST}, max_response_bytes=5_000_000) as client:
-            # Persist the live dataset catalogue on every sync so new cubes appear automatically.
-            catalogue = treasury_connector.discover(client)
-            for resource in catalogue:
-                repository.upsert_resource(source_id, resource)
-
-            if request.include_municipalities:
-                cube = "municipalities"
-                model = treasury_connector.fetch_cube_model(client, cube)
-                updated = model.get("last_updated")
-                source_last_updated[cube] = updated if isinstance(updated, str) else None
-                batch: list[dict] = []
-                cube_stats: dict = {}
-                for record in treasury_connector.iter_facts(
-                    client, cube, max_records=MAX_SYNC_RECORDS, stats=cube_stats
-                ):
-                    records_seen += 1
-                    batch.append(record)
-                    if len(batch) >= 250:
-                        records_upserted += repository.upsert_provider_records(
-                            source_id, cube, "municipality", batch, run_id,
-                            f"{API_ROOT}/cubes/{cube}/facts", source_last_updated[cube],
-                        )
-                        batch = []
-                if batch:
-                    records_upserted += repository.upsert_provider_records(
-                        source_id, cube, "municipality", batch, run_id,
-                        f"{API_ROOT}/cubes/{cube}/facts", source_last_updated[cube],
-                    )
-                datasets_processed.append(cube)
-                if cube_stats.get("truncated"):
-                    truncated_datasets.append(cube)
-
-            if request.datasets:
-                existing, _ = db.list_provider_records(
-                    dataset="municipalities",
-                    record_type="municipality",
-                    municipality_code=request.municipality_code,
-                    limit=1,
-                )
-                if not existing:
-                    raise HTTPException(
-                        status_code=404,
-                        detail="Municipality code was not found in the live Treasury municipality catalogue.",
-                    )
-
-            for cube in request.datasets:
-                model = treasury_connector.fetch_cube_model(client, cube)
-                updated = model.get("last_updated")
-                source_last_updated[cube] = updated if isinstance(updated, str) else None
-                batch = []
-                cube_stats: dict = {}
-                record_type = "audit_opinion" if cube == "audit_opinions" else "financial_fact"
-                for record in treasury_connector.iter_facts(
-                    client,
-                    cube,
-                    municipality_code=request.municipality_code,
-                    financial_year=request.financial_year,
-                    max_records=MAX_SYNC_RECORDS,
-                    stats=cube_stats,
-                ):
-                    records_seen += 1
-                    batch.append(record)
-                    if len(batch) >= 250:
-                        records_upserted += repository.upsert_provider_records(
-                            source_id, cube, record_type, batch, run_id,
-                            f"{API_ROOT}/cubes/{cube}/facts", source_last_updated[cube],
-                        )
-                        batch = []
-                if batch:
-                    records_upserted += repository.upsert_provider_records(
-                        source_id, cube, record_type, batch, run_id,
-                        f"{API_ROOT}/cubes/{cube}/facts", source_last_updated[cube],
-                    )
-                datasets_processed.append(cube)
-                if cube_stats.get("truncated"):
-                    truncated_datasets.append(cube)
-
-        run_status = "partial" if truncated_datasets else "succeeded"
-        repository.finish_run(
+        job = IngestionJobStore().enqueue(
+            source_id,
             run_id,
-            status=run_status,
-            records_seen=records_seen,
-            records_created=records_upserted,
-            records_updated=0,
-            records_skipped=0,
+            request.model_dump(mode="json"),
         )
-        return TreasurySyncResponse(
-            source_id=source_id,
-            run_id=run_id,
-            status=run_status,
-            datasets_processed=datasets_processed,
-            truncated_datasets=truncated_datasets,
-            records_seen=records_seen,
-            records_upserted=records_upserted,
-            municipality_code=request.municipality_code,
-            source_last_updated=source_last_updated,
-        )
-    except HTTPException:
+    except DatabaseUnavailable:
         repository.finish_run(
-            run_id, status="failed", records_seen=records_seen,
-            records_created=records_upserted, records_updated=0,
-            records_skipped=0, error_summary="Treasury retrieval was not completed.",
+            run_id, status="failed", records_seen=0, records_created=0,
+            records_updated=0, records_skipped=0,
+            error_summary="Ingestion job could not be queued.",
         )
-        raise
-    except (SourceFetchError, DatabaseUnavailable, ValueError, RuntimeError):
-        repository.finish_run(
-            run_id, status="failed", records_seen=records_seen,
-            records_created=records_upserted, records_updated=0,
-            records_skipped=0, error_summary="Treasury retrieval was not completed.",
+        raise HTTPException(status_code=503, detail="Could not queue the data retrieval job.")
+
+    return TreasurySyncQueuedResponse(
+        job_id=str(job["id"]),
+        run_id=run_id,
+        source_id=source_id,
+        status="queued",
+        status_url=f"/api/v1/admin/ingestion-jobs/{job['id']}",
+    )
+
+
+
+@app.post(
+    "/api/v1/admin/sources/{source_id}/discover",
+    response_model=ConnectorRunResponse,
+    tags=["admin"],
+)
+def discover_source(
+    source_id: str,
+    authorization: str | None = Header(default=None),
+) -> ConnectorRunResponse:
+    """Discover and catalogue source resources without downloading feature data."""
+    _require_admin_token(authorization)
+    try:
+        connector_registry.get(source_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="No discovery connector exists for this source.")
+
+    repository = SupabaseConnectorRepository()
+    approved_hosts = repository.runnable_source_domains(source_id)
+    if approved_hosts != getattr(connector_registry.get(source_id), "allowed_hosts", {ETHEKWINI_GIS_HOST}):
+        raise HTTPException(
+            status_code=409,
+            detail="eThekwini GIS source is not enabled for preview discovery.",
         )
+
+    try:
+        with SafeHttpClient(approved_hosts, max_response_bytes=5_000_000) as client:
+            result = ConnectorRunner(connector_registry, repository, client).run(source_id)
+    except ConnectorRunFailed:
         raise HTTPException(
             status_code=502,
-            detail="National Treasury retrieval failed. Check the retrieval run and try again.",
+            detail="GIS source discovery failed; inspect the retrieval-run record.",
         )
+    return ConnectorRunResponse(**asdict(result))
+
+
+@app.get(
+    "/api/v1/admin/ingestion-jobs/{job_id}",
+    response_model=IngestionJobStatusResponse,
+    tags=["admin"],
+)
+def get_ingestion_job(
+    job_id: str,
+    authorization: str | None = Header(default=None),
+) -> IngestionJobStatusResponse:
+    """Return a safe progress snapshot for an administrator-owned ingestion job."""
+    _require_admin_token(authorization)
+    try:
+        job = IngestionJobStore().get(job_id)
+    except DatabaseUnavailable:
+        raise HTTPException(status_code=503, detail="Could not read ingestion job status.")
+    if not job:
+        raise HTTPException(status_code=404, detail="Ingestion job was not found.")
+    return IngestionJobStatusResponse.model_validate(job)
 
 
 @app.get("/api/v1/municipalities", response_model=ProviderRecordListResponse, tags=["municipalities"])
