@@ -33,7 +33,7 @@ def migrated_database():
             """
         )
         for migration in sorted(MIGRATIONS_DIR.glob("000[1-4]_*.sql")):
-            conn.execute(migration.read_text(encoding="utf-8"))
+            conn.execute(migration.read_text(encoding="utf-8"), prepare=False)
 
     return TEST_DATABASE_URL
 
@@ -180,11 +180,10 @@ def test_version_rpc_creates_and_rotates_current_version(pg):
         select content_hash, is_current
         from public.pd_resource_versions
         where resource_id = %s
-        order by created_at, id
         """,
         (resource_id,),
     ).fetchall()
-    assert versions == [(first_hash, False), (second_hash, True)]
+    assert dict(versions) == {first_hash: False, second_hash: True}
 
 
 def test_migration_pins_function_search_paths(pg):
@@ -202,3 +201,17 @@ def test_migration_pins_function_search_paths(pg):
     for _, config in settings:
         assert config is not None
         assert any(setting.startswith("search_path=pg_catalog, public") for setting in config)
+
+
+
+def test_catalogue_constraints_reject_unknown_source_status(pg):
+    with pytest.raises(psycopg.errors.CheckViolation):
+        pg.execute(
+            """
+            insert into public.pd_sources
+              (source_id, name, category, base_url, access_mode, status)
+            values
+              ('invalid-status', 'Invalid', 'geography',
+               'https://data.example.gov.za', 'public_web', 'unapproved')
+            """
+        )
