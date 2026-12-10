@@ -174,6 +174,8 @@ class TreasurySyncRequest(BaseModel):
     def require_municipality_for_financial_data(self):
         if self.datasets and not self.municipality_code:
             raise ValueError("municipality_code is required when requesting financial datasets.")
+        if not self.include_municipalities and not self.datasets:
+            raise ValueError("At least one municipality or financial dataset must be requested.")
         return self
 
 
