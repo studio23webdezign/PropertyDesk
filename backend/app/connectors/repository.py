@@ -7,6 +7,29 @@ from app import db
 from app.connectors.models import ConnectorResource
 
 
+
+def _provider_record_key(record: dict[str, Any]) -> str:
+    import hashlib
+    import json
+
+    dimensions = {
+        key: value
+        for key, value in record.items()
+        if key.endswith(".code")
+        or key in {
+            "municipality.demarcation_code",
+            "financial_year_end.year",
+            "financial_period.period",
+            "period_length.length",
+        }
+    }
+    stable_value = dimensions if dimensions else record
+    canonical = json.dumps(
+        stable_value, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 class SupabaseConnectorRepository:
     """Server-only PostgREST persistence for connector execution."""
 
@@ -168,3 +191,131 @@ class SupabaseConnectorRepository:
             },
             prefer="return=minimal",
         )
+
+
+    def upsert_provider_record(
+        self,
+        source_id: str,
+        dataset: str,
+        record_type: str,
+        record: dict[str, Any],
+        run_id: str,
+        source_url: str,
+        source_last_updated: str | None = None,
+    ) -> None:
+        record_key = _provider_record_key(record)
+
+        def pick(*keys):
+            for key in keys:
+                value = record.get(key)
+                if value is not None:
+                    return value
+            return None
+
+        municipality_code = pick("municipality.demarcation_code", "demarcation.code")
+        municipality_name = pick("municipality.name", "demarcation.label")
+        province_name = pick("municipality.province_name")
+        municipality_category = pick("municipality.category")
+        financial_year = pick("financial_year_end.year")
+        financial_period = pick("financial_period.period")
+        amount_type_code = pick("amount_type.code")
+        item_code = pick("item.code", "incexp.code", "capital.code")
+        item_label = pick("item.label", "incexp.label", "capital.label")
+        amount = pick("amount", "amount.sum")
+
+        payload = {
+            "source_id": source_id,
+            "dataset": dataset,
+            "record_key": record_key,
+            "record_type": record_type,
+            "municipality_code": municipality_code,
+            "municipality_name": municipality_name,
+            "province_name": province_name,
+            "municipality_category": municipality_category,
+            "financial_year": financial_year,
+            "financial_period": str(financial_period) if financial_period is not None else None,
+            "amount_type_code": amount_type_code,
+            "item_code": item_code,
+            "item_label": item_label,
+            "amount": amount,
+            "payload": record,
+            "source_url": source_url,
+            "source_last_updated": source_last_updated,
+            "retrieval_run_id": run_id,
+            "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        }
+        self._request(
+            "POST",
+            "pd_provider_records",
+            params={"on_conflict": "source_id,dataset,record_key"},
+            payload=payload,
+            prefer="resolution=merge-duplicates,return=minimal",
+        )
+
+
+    def upsert_provider_records(
+        self,
+        source_id: str,
+        dataset: str,
+        record_type: str,
+        records: list[dict[str, Any]],
+        run_id: str,
+        source_url: str,
+        source_last_updated: str | None = None,
+    ) -> int:
+        import json
+
+        if not records:
+            return 0
+
+        payloads = []
+        for record in records:
+            record_key = _provider_record_key(record)
+
+            def pick(*keys):
+                for key in keys:
+                    value = record.get(key)
+                    if value is not None:
+                        return value
+                return None
+
+            municipality_code = pick("municipality.demarcation_code", "demarcation.code")
+            municipality_name = pick("municipality.name", "demarcation.label")
+            province_name = pick("municipality.province_name")
+            municipality_category = pick("municipality.category")
+            financial_year = pick("financial_year_end.year")
+            financial_period = pick("financial_period.period")
+            amount_type_code = pick("amount_type.code")
+            item_code = pick("item.code", "incexp.code", "capital.code")
+            item_label = pick("item.label", "incexp.label", "capital.label")
+            amount = pick("amount", "amount.sum")
+            payloads.append({
+                "source_id": source_id,
+                "dataset": dataset,
+                "record_key": record_key,
+                "record_type": record_type,
+                "municipality_code": municipality_code,
+                "municipality_name": municipality_name,
+                "province_name": province_name,
+                "municipality_category": municipality_category,
+                "financial_year": financial_year,
+                "financial_period": str(financial_period) if financial_period is not None else None,
+                "amount_type_code": amount_type_code,
+                "item_code": item_code,
+                "item_label": item_label,
+                "amount": amount,
+                "payload": record,
+                "source_url": source_url,
+                "source_last_updated": source_last_updated,
+                "retrieval_run_id": run_id,
+                "retrieved_at": datetime.now(timezone.utc).isoformat(),
+            })
+
+        self._request(
+            "POST",
+            "pd_provider_records",
+            params={"on_conflict": "source_id,dataset,record_key"},
+            payload=payloads,
+            prefer="resolution=merge-duplicates,return=minimal",
+        )
+        return len(payloads)

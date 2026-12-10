@@ -117,3 +117,62 @@ def test_atomic_upsert_rejects_unknown_persistence_state(monkeypatch):
     configure_repository(monkeypatch, handler)
     with pytest.raises(db.DatabaseUnavailable, match="invalid result"):
         SupabaseConnectorRepository().upsert_resource("example", make_resource())
+
+
+def test_provider_record_batch_upsert_sends_real_payload_and_stable_key(monkeypatch):
+    captured = {}
+
+    def handler(method, url, **kwargs):
+        captured.update(method=method, url=url, **kwargs)
+        return response(method, url, None, status=204)
+
+    configure_repository(monkeypatch, handler)
+    repository = SupabaseConnectorRepository()
+    record = {
+        "demarcation.code": "ETH",
+        "demarcation.label": "eThekwini",
+        "financial_year_end.year": 2026,
+        "financial_period.period": "01",
+        "amount_type.code": "ACT",
+        "item.code": "0200",
+        "item.label": "Property rates",
+        "amount": 123456,
+    }
+    count = repository.upsert_provider_records(
+        "national-treasury-municipal-finance",
+        "incexp_v2",
+        "financial_fact",
+        [record],
+        "run-1",
+        "https://municipaldata.treasury.gov.za/api/cubes/incexp_v2/facts",
+        "2026-06",
+    )
+
+    assert count == 1
+    assert captured["method"] == "POST"
+    assert captured["url"].endswith("/pd_provider_records")
+    assert captured["params"]["on_conflict"] == "source_id,dataset,record_key"
+    assert captured["headers"]["Prefer"] == "resolution=merge-duplicates,return=minimal"
+    payload = captured["json"][0]
+    assert payload["municipality_code"] == "ETH"
+    assert payload["municipality_name"] == "eThekwini"
+    assert payload["financial_year"] == 2026
+    assert payload["amount"] == 123456
+    assert payload["payload"] == record
+    assert payload["source_last_updated"] == "2026-06"
+
+
+def test_provider_record_key_ignores_changed_amount():
+    from app.connectors.repository import _provider_record_key
+
+    first = {
+        "demarcation.code": "ETH",
+        "financial_year_end.year": 2026,
+        "financial_period.period": "01",
+        "item.code": "0200",
+        "amount_type.code": "ACT",
+        "amount": 100,
+    }
+    revised = {**first, "amount": 200}
+
+    assert _provider_record_key(first) == _provider_record_key(revised)
