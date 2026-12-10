@@ -28,7 +28,7 @@ ALLOWED_FACT_CUBES = frozenset({
     "uifwexp",
 })
 MAX_PAGE_SIZE = 1000
-MAX_SYNC_RECORDS = 100000
+MAX_SYNC_RECORDS = 250000
 
 
 class NationalTreasuryConnector:
