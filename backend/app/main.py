@@ -211,6 +211,39 @@ def discover_source(
     return ConnectorRunResponse(**asdict(result))
 
 
+@app.post(
+    "/api/v1/admin/sources/{source_id}/download",
+    response_model=TreasurySyncQueuedResponse,
+    status_code=202,
+    tags=["admin"],
+)
+def download_edge_source(
+    source_id: str,
+    batch_size: int = Query(default=10, ge=1, le=50),
+    authorization: str | None = Header(default=None),
+) -> TreasurySyncQueuedResponse:
+    """Queue resumable download and indexing of discovered EDGE source files."""
+    _require_admin_token(authorization)
+    if source_id != "ethekwini-edge-open-data":
+        raise HTTPException(status_code=404, detail="No file-download handler exists for this source.")
+    repository = SupabaseConnectorRepository()
+    approved_hosts = repository.runnable_source_domains(source_id)
+    if approved_hosts != {"datasets.edge.durban"}:
+        raise HTTPException(status_code=409, detail="EDGE source is not enabled for file retrieval.")
+    try:
+        run_id = repository.start_run(source_id)
+        job = IngestionJobStore().enqueue(
+            source_id, run_id, {"batch_size": batch_size},
+            job_type="edge_file_download",
+        )
+    except DatabaseUnavailable:
+        raise HTTPException(status_code=503, detail="Could not queue EDGE file download job.")
+    return TreasurySyncQueuedResponse(
+        job_id=str(job["id"]), run_id=run_id, source_id=source_id,
+        status="queued", status_url=f"/api/v1/admin/ingestion-jobs/{job['id']}",
+    )
+
+
 @app.get(
     "/api/v1/admin/ingestion-jobs/{job_id}",
     response_model=IngestionJobStatusResponse,
