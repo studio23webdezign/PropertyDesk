@@ -10,7 +10,7 @@ The unified backend for the PropertyDesk Android application. Independent source
 - Source listing and resource search endpoints backed by the database.
 - Independent connector protocol and registry.
 - Automated API and database-adapter tests.
-- Disposable PostgreSQL 17 integration suite that applies migrations 0001–0004 and tests schema constraints, RLS, triggers, document cardinality and version history.
+- Disposable PostgreSQL 17 integration suite that applies migrations 0001–0005 and tests schema constraints, RLS, triggers, document cardinality and version history.
 
 ## Run locally
 
@@ -55,7 +55,7 @@ If the database is not configured or cannot be reached, data endpoints return a 
 
 ## Database integration tests
 
-The GitHub Actions API workflow starts a fresh PostgreSQL 17 service for each run. The integration suite applies migrations 0001–0004 to that disposable database and exercises the actual PostgreSQL schema and version RPC. It does not connect to Supabase or require production secrets. Locally, install the development dependencies and set TEST_DATABASE_URL to a disposable PostgreSQL database before running python -m pytest -q; without that variable, only the integration tests are skipped.
+The GitHub Actions API workflow starts a fresh PostgreSQL 17 service for each run. The integration suite applies migrations 0001–0004 to that disposable database and exercises the actual PostgreSQL schema, version RPC and atomic resource/document persistence RPC, including rollback and concurrent upsert behaviour. It does not connect to Supabase or require production secrets. Locally, install the development dependencies and set TEST_DATABASE_URL to a disposable PostgreSQL database before running python -m pytest -q; without that variable, only the integration tests are skipped.
 
 ## Database security
 
@@ -64,13 +64,13 @@ The GitHub Actions API workflow starts a fresh PostgreSQL 17 service for each ru
 - Direct table privileges are revoked from `anon` and `authenticated`.
 - Table privileges are granted to `service_role` for server-side backend use only.
 - The timestamp trigger function cannot be executed by `anon` or `authenticated`.
-- Migration `0004_harden_function_search_path.sql` pins the timestamp and provenance RPC function search paths to trusted schemas; apply migrations in order only after explicit approval.
+- Migration `0004_harden_function_search_path.sql` pins existing function search paths to trusted schemas. Migration `0005_atomic_connector_resource_upsert.sql` adds a server-role-only RPC that atomically persists resource and document metadata and serialises concurrent writes for the same provider identifier. Apply migrations in order only after explicit approval.
 - No real project key is stored in source control.
 - No public connector data is seeded until its source, access conditions and reuse rules have been reviewed.
 
 ## Data integrity rules
 
-Every resource should retain its original source URL, access classification, reuse permission, retrieval timestamp, verification timestamp, geographic scope and source attribution. Retrieval time is not the same as verification time. Document metadata is matched by both parent resource and document URL because the schema intentionally permits multiple documents per resource. Private property-owner information and restricted services are out of scope.
+Every resource should retain its original source URL, access classification, reuse permission, retrieval timestamp, verification timestamp, geographic scope and source attribution. Retrieval time is not the same as verification time. Connector resource and document metadata are persisted in one database transaction through the atomic upsert RPC. Document metadata is matched by parent resource and document URL because the schema intentionally permits multiple documents per resource. Private property-owner information and restricted services are out of scope.
 
 ## Next steps
 
