@@ -538,3 +538,43 @@ def test_concurrent_ingestion_claims_never_return_the_same_job(pg):
 
     assert all(claimed)
     assert len(set(claimed)) == 2
+
+
+def test_exhausted_expired_ingestion_job_and_run_are_marked_failed(pg):
+    source, _ = seed_source_and_resource(pg)
+    run_id = pg.execute(
+        """
+        insert into public.pd_retrieval_runs (source_id, status)
+        values (%s, 'running') returning id
+        """,
+        (source,),
+    ).fetchone()[0]
+    job_id = pg.execute(
+        """
+        insert into public.pd_ingestion_jobs
+          (source_id, retrieval_run_id, job_type, status, attempts, max_attempts,
+           locked_by, locked_at, checkpoint)
+        values (%s, %s, 'national_treasury_sync', 'running', 2, 2,
+                'worker-dead', now() - interval '10 minutes',
+                '{"records_seen": 900, "records_upserted": 875}'::jsonb)
+        returning id
+        """,
+        (source, run_id),
+    ).fetchone()[0]
+
+    claimed = pg.execute(
+        "select id from public.pd_claim_ingestion_job('worker-next', 30)"
+    ).fetchone()
+    assert claimed is None
+
+    job = pg.execute(
+        "select status, last_error from public.pd_ingestion_jobs where id = %s",
+        (job_id,),
+    ).fetchone()
+    run = pg.execute(
+        "select status, records_seen, records_created, error_summary from public.pd_retrieval_runs where id = %s",
+        (run_id,),
+    ).fetchone()
+    assert job == ("failed", "worker_lease_expired_max_attempts")
+    assert run[0:3] == ("failed", 900, 875)
+    assert "lease expired" in run[3]
