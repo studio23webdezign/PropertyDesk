@@ -7,8 +7,9 @@ from app.connectors.registry import ConnectorRegistry
 
 
 class ConnectorRepository(Protocol):
+    def runnable_source_domains(self, source_id: str) -> set[str] | None: ...
     def start_run(self, source_id: str) -> str: ...
-    def upsert_resource(self, source_id: str, resource: ConnectorResource) -> tuple[str, bool]: ...
+    def upsert_resource(self, source_id: str, resource: ConnectorResource) -> tuple[str, str]: ...
     def record_version(self, resource_id: str, run_id: str, resource: ConnectorResource) -> bool: ...
     def finish_run(
         self,
@@ -52,6 +53,16 @@ class ConnectorRunner:
 
     def run(self, source_id: str) -> ConnectorRunResult:
         connector = self.registry.get(source_id)
+        approved_hosts = self.repository.runnable_source_domains(source_id)
+        if approved_hosts is None:
+            raise ConnectorRunFailed(
+                "Connector source is not approved for retrieval in the PropertyDesk catalogue."
+            )
+        if approved_hosts != self.http_client.allowed_hosts:
+            raise ConnectorRunFailed(
+                "Connector HTTP host allow-list does not match the approved source catalogue policy."
+            )
+
         run_id = self.repository.start_run(source_id)
         seen = created = updated = skipped = versions = 0
 
@@ -66,11 +77,19 @@ class ConnectorRunner:
                     continue
                 processed_ids.add(resource.external_id)
                 self.http_client.validate_url(resource.source_url)
-                resource_id, was_created = self.repository.upsert_resource(source_id, resource)
-                if was_created:
+
+                resource_id, persistence_state = self.repository.upsert_resource(
+                    source_id, resource
+                )
+                if persistence_state == "created":
                     created += 1
-                else:
+                elif persistence_state == "updated":
                     updated += 1
+                elif persistence_state == "unchanged":
+                    skipped += 1
+                else:
+                    raise RuntimeError("Repository returned an invalid persistence state.")
+
                 if resource.content_hash and self.repository.record_version(
                     resource_id, run_id, resource
                 ):

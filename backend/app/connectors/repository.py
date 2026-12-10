@@ -46,6 +46,33 @@ class SupabaseConnectorRepository:
         except (httpx.HTTPError, ValueError) as exc:
             raise db.DatabaseUnavailable("Connector persistence request failed.") from exc
 
+    def runnable_source_domains(self, source_id: str) -> set[str] | None:
+        # Read status and host policy together so a status change cannot race a
+        # second catalogue lookup between approval and connector execution.
+        rows = self._request(
+            "GET",
+            "pd_sources",
+            params={
+                "select": "status,allowed_domains",
+                "source_id": f"eq.{source_id}",
+                "limit": "1",
+            },
+        )
+        if not isinstance(rows, list) or not rows:
+            return None
+        source = rows[0]
+        if source.get("status") not in {"preview", "active"}:
+            return None
+        domains = source.get("allowed_domains")
+        if not isinstance(domains, list):
+            return None
+        normalized = {
+            domain.strip().lower().rstrip(".")
+            for domain in domains
+            if isinstance(domain, str) and domain.strip()
+        }
+        return normalized or None
+
     def start_run(self, source_id: str) -> str:
         rows = self._request(
             "POST",
@@ -57,21 +84,9 @@ class SupabaseConnectorRepository:
             raise db.DatabaseUnavailable("Could not create connector retrieval run.")
         return str(rows[0]["id"])
 
-    def upsert_resource(self, source_id: str, resource: ConnectorResource) -> tuple[str, bool]:
-        existing = self._request(
-            "GET",
-            "pd_resources",
-            params={
-                "select": "id",
-                "source_id": f"eq.{source_id}",
-                "external_id": f"eq.{resource.external_id}",
-                "limit": "1",
-            },
-        )
-        was_created = not existing
-        payload = {
-            "source_id": source_id,
-            "external_id": resource.external_id,
+    @staticmethod
+    def _resource_payload(resource: ConnectorResource) -> dict[str, Any]:
+        return {
             "title": resource.title,
             "description": resource.description,
             "category": resource.category,
@@ -81,20 +96,35 @@ class SupabaseConnectorRepository:
             "access_notes": resource.access_notes,
             "reuse_permission": resource.reuse_permission,
             "download_permitted": resource.download_permitted,
-            "verification_status": "preview",
             "retrieved_at": datetime.now(timezone.utc).isoformat(),
             "metadata": resource.metadata,
         }
+
+    def upsert_resource(
+        self, source_id: str, resource: ConnectorResource
+    ) -> tuple[str, str]:
+        # One PostgreSQL RPC makes resource and document metadata atomic and
+        # serialises concurrent writers for the same source/external identifier.
+        payload = self._resource_payload(resource)
+        payload.pop("retrieved_at", None)  # The database owns retrieval timestamps.
         rows = self._request(
             "POST",
-            "pd_resources",
-            params={"on_conflict": "source_id,external_id"},
-            payload=payload,
-            prefer="resolution=merge-duplicates,return=representation",
+            "rpc/pd_upsert_connector_resource",
+            payload={
+                "p_source_id": source_id,
+                "p_external_id": resource.external_id,
+                "p_resource": payload,
+                "p_is_document": resource.resource_type == "document",
+            },
         )
-        if not isinstance(rows, list) or not rows or not rows[0].get("id"):
-            raise db.DatabaseUnavailable("Could not persist connector resource.")
-        return str(rows[0]["id"]), was_created
+        if not isinstance(rows, list) or not rows:
+            raise db.DatabaseUnavailable("Could not atomically persist connector resource.")
+        result = rows[0]
+        if not result.get("resource_id") or result.get("persistence_state") not in {
+            "created", "updated", "unchanged"
+        }:
+            raise db.DatabaseUnavailable("Connector persistence returned an invalid result.")
+        return str(result["resource_id"]), str(result["persistence_state"])
 
     def record_version(self, resource_id: str, run_id: str, resource: ConnectorResource) -> bool:
         if not resource.content_hash:

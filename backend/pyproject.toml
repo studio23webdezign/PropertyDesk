@@ -17,6 +17,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
   "pytest>=8,<10",
+  "psycopg[binary]>=3.2,<4",
 ]
 
 [tool.setuptools.packages.find]

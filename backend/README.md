@@ -1,6 +1,6 @@
 # PropertyDesk API
 
-The unified backend for the PropertyDesk Android application. Independent source connectors will retrieve permitted information from official providers, normalise it, retain provenance and access conditions, and expose it through stable API contracts.
+The unified backend for the PropertyDesk Android application. Independent source connectors retrieve permitted information from official providers, normalise it, retain provenance and access conditions, and expose it through stable API contracts.
 
 ## Sprint 6 foundation
 
@@ -10,6 +10,7 @@ The unified backend for the PropertyDesk Android application. Independent source
 - Source listing and resource search endpoints backed by the database.
 - Independent connector protocol and registry.
 - Automated API and database-adapter tests.
+- Disposable PostgreSQL 17 integration suite that applies migrations 0001–0005 and tests schema constraints, RLS, triggers, document cardinality and version history.
 
 ## Run locally
 
@@ -22,10 +23,11 @@ source .venv/bin/activate
 python -m pip install -e ".[dev]"
 export SUPABASE_URL="https://YOUR_PROJECT_REF.supabase.co"
 export SUPABASE_SERVICE_ROLE_KEY="YOUR_SERVER_ONLY_SERVICE_ROLE_KEY"
+export PROPERTYDESK_ADMIN_TOKEN="A_RANDOM_SECRET_WITH_AT_LEAST_32_CHARACTERS"
 uvicorn app.main:app --reload
 ```
 
-Never commit real credentials. Configure the same variables as encrypted environment variables in the backend hosting service. Do not put the service-role key in the Android application.
+Never commit real credentials. Configure these as encrypted environment variables in the backend hosting service. Do not put the service-role key or administrator token in the Android application.
 
 OpenAPI documentation is available at `/docs`.
 
@@ -33,12 +35,27 @@ OpenAPI documentation is available at `/docs`.
 
 - `GET /api/v1/health` — liveness check; does not require the database.
 - `GET /api/v1/sources` — persisted source records.
+- `POST /api/v1/admin/sources` — administrator-only source metadata registration.
 - `GET /api/v1/resources?q=sectional%20titles` — full-text resource search.
 - `GET /api/v1/resources?category=Legislation&limit=20&offset=0` — category filter and pagination.
+
+### Source onboarding
+
+The source-registration endpoint requires:
+
+`Authorization: Bearer YOUR_PROPERTYDESK_ADMIN_TOKEN`
+
+The request body contains a stable `source_id`, display name, category, HTTPS `base_url`, access mode, exact `allowed_domains`, optional terms and attribution text, and a minimum request interval. The base URL hostname must be included in the allow-list. Wildcards, embedded URL credentials, non-HTTPS URLs and non-standard ports are rejected.
+
+Successful registration creates a `planned` catalogue record. The connector runner refuses to retrieve from `planned`, `degraded` or `disabled` sources; only `preview` and `active` catalogue statuses are runnable. Registration does not register a connector in the runtime registry, trigger a retrieval, grant reuse rights, or mark the source verified. A separate human approval step must move a source to `preview` or `active` after provider terms, access conditions and reuse permissions are reviewed. The admin token must be at least 32 characters, stay server-side, and be rotated if exposed.
 
 Resource search accepts `q`, `category`, `limit` (1–100) and `offset`. The backend sanitises search text before passing it to PostgREST.
 
 If the database is not configured or cannot be reached, data endpoints return a generic 503 response without leaking credentials or internal connection details. The health endpoint remains available.
+
+## Database integration tests
+
+The GitHub Actions API workflow starts a fresh PostgreSQL 17 service for each run. The integration suite applies migrations 0001–0004 to that disposable database and exercises the actual PostgreSQL schema, version RPC and atomic resource/document persistence RPC, including rollback and concurrent upsert behaviour. It does not connect to Supabase or require production secrets. Locally, install the development dependencies and set TEST_DATABASE_URL to a disposable PostgreSQL database before running python -m pytest -q; without that variable, only the integration tests are skipped.
 
 ## Database security
 
@@ -47,17 +64,18 @@ If the database is not configured or cannot be reached, data endpoints return a 
 - Direct table privileges are revoked from `anon` and `authenticated`.
 - Table privileges are granted to `service_role` for server-side backend use only.
 - The timestamp trigger function cannot be executed by `anon` or `authenticated`.
+- Migration `0004_harden_function_search_path.sql` pins existing function search paths to trusted schemas. Migration `0005_atomic_connector_resource_upsert.sql` adds a server-role-only RPC that atomically persists resource and document metadata and serialises concurrent writes for the same provider identifier. Apply migrations in order only after explicit approval.
 - No real project key is stored in source control.
 - No public connector data is seeded until its source, access conditions and reuse rules have been reviewed.
 
 ## Data integrity rules
 
-Every resource should retain its original source URL, access classification, reuse permission, retrieval timestamp, verification timestamp, geographic scope and source attribution. Retrieval time is not the same as verification time. Private property-owner information and restricted services are out of scope.
+Every resource should retain its original source URL, access classification, reuse permission, retrieval timestamp, verification timestamp, geographic scope and source attribution. Retrieval time is not the same as verification time. Connector resource and document metadata are persisted in one database transaction through the atomic upsert RPC. Document metadata is matched by parent resource and document URL because the schema intentionally permits multiple documents per resource. Private property-owner information and restricted services are out of scope.
 
 ## Next steps
 
 1. Add connector implementations and source-specific tests.
-2. Add integration tests against a controlled database test fixture.
-3. Configure Render environment variables and deploy the API.
+2. Expand the PostgreSQL integration suite to cover role-level privilege denial and concurrent version writes.
+3. Configure the administrator token in Render (only when deployment is approved).
 4. Verify the deployed health endpoint and database-backed routes.
 5. Implement the first official source connector after access and reuse review.

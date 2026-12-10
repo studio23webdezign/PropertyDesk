@@ -9,6 +9,10 @@ class DatabaseUnavailable(RuntimeError):
     """Raised when the server-side database cannot be reached or configured."""
 
 
+class DatabaseConflict(RuntimeError):
+    """Raised when a source identifier already exists in the catalogue."""
+
+
 def _configuration() -> tuple[str, str]:
     url = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
     key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
@@ -34,6 +38,8 @@ def _get_rows(table: str, params: dict[str, str]) -> tuple[list[dict[str, Any]],
                 "Prefer": "count=exact",
             },
             timeout=12.0,
+            follow_redirects=False,
+            trust_env=False,
         )
         response.raise_for_status()
         payload = response.json()
@@ -43,6 +49,40 @@ def _get_rows(table: str, params: dict[str, str]) -> tuple[list[dict[str, Any]],
     if not isinstance(payload, list):
         raise DatabaseUnavailable("Database returned an unexpected response.")
     return payload, response.headers.get("content-range")
+
+
+def create_source(source: dict[str, Any]) -> dict[str, Any]:
+    """Insert a planned source record; no connector is enabled by this operation."""
+    url, key = _configuration()
+    try:
+        response = httpx.post(
+            f"{url}/rest/v1/pd_sources",
+            params={
+                "select": "source_id,name,category,access_mode,status,last_checked_at,last_verified_at"
+            },
+            json={**source, "status": "planned"},
+            headers={
+                "apikey": key,
+                "Authorization": f"Bearer {key}",
+                "Accept": "application/json",
+                "Prefer": "return=representation",
+            },
+            timeout=12.0,
+            follow_redirects=False,
+            trust_env=False,
+        )
+        if response.status_code == 409:
+            raise DatabaseConflict("Source identifier already exists.")
+        response.raise_for_status()
+        rows = response.json()
+    except DatabaseConflict:
+        raise
+    except (httpx.HTTPError, ValueError) as exc:
+        raise DatabaseUnavailable("Source registration request failed.") from exc
+
+    if not isinstance(rows, list) or not rows or not rows[0].get("source_id"):
+        raise DatabaseUnavailable("Database returned an unexpected source registration response.")
+    return rows[0]
 
 
 def list_sources() -> list[dict[str, Any]]:
