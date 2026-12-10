@@ -5,7 +5,12 @@ from dataclasses import asdict
 from fastapi import FastAPI, Header, HTTPException, Query
 
 from app import db
-from app.connectors.ethekwini_gis import ArcGISMapServerConnector, ETHEKWINI_GIS_HOST
+from app.connectors.ethekwini_gis import (
+    ArcGISMapServerConnector,
+    ETHEKWINI_CADASTRAL_MAPSERVER,
+    ETHEKWINI_ENVIRONMENTAL_MAPSERVER,
+    ETHEKWINI_GIS_HOST,
+)
 from app.connectors.http import SafeHttpClient
 from app.connectors.national_treasury import API_HOST
 from app.connectors.runner import ConnectorRunFailed, ConnectorRunner
@@ -33,6 +38,13 @@ SERVICE_NAME = "propertydesk-api"
 # Kept for other connectors; persisted source records are served from Supabase.
 connector_registry = ConnectorRegistry()
 connector_registry.register(ArcGISMapServerConnector())
+connector_registry.register(
+    ArcGISMapServerConnector(
+        source_id="ethekwini-environmental-gis",
+        service_url=ETHEKWINI_ENVIRONMENTAL_MAPSERVER,
+        source_name="eThekwini Municipality — Environmental Services GIS",
+    )
+)
 
 app = FastAPI(
     title="PropertyDesk API",
