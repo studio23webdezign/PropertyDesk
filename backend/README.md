@@ -64,7 +64,7 @@ The GitHub Actions API workflow starts a fresh PostgreSQL 17 service for each ru
 - Direct table privileges are revoked from `anon` and `authenticated`.
 - Table privileges are granted to `service_role` for server-side backend use only.
 - The timestamp trigger function cannot be executed by `anon` or `authenticated`.
-- Migrations `0004` and `0005` harden function search paths and add atomic resource/document persistence. Migration `0006` adds real Treasury provider records. Migration `0007` adds a server-role-only durable job queue and an atomic `SKIP LOCKED` claim function.
+- Migrations `0004` and `0005` harden function search paths and add atomic resource/document persistence. Migration `0006` adds real Treasury provider records. Migration `0007` adds a server-role-only durable job queue and an atomic `SKIP LOCKED` claim function; migration `0008` keeps insert/update counters consistent when a worker lease expires.
 - No real project key is stored in source control.
 - No public connector data is seeded until its source, access conditions and reuse rules have been reviewed.
 
@@ -74,7 +74,7 @@ Every resource should retain its original source URL, access classification, reu
 
 ## Durable ingestion worker (Sprint 10 — free-tier operation)
 
-Treasury sync requests are accepted by the admin API and return HTTP 202 with a job ID. The worker processes bounded provider pages, upserts each page, then persists the next-page checkpoint. Replayed pages are safe because provider records use a stable unique key.
+Treasury sync requests are accepted by the admin API and return HTTP 202 with a job ID. The worker processes bounded provider pages, upserts each page, then persists the next-page checkpoint. Replayed pages are safe because provider records use a stable unique key. Insert/update counts are classified from the existing-key snapshot before each upsert; if a process dies after the database write but before its checkpoint, a replay can classify that row as an update. Treat the split as operational reporting, not an audit-grade ledger.
 
 The scheduled worker runs through GitHub Actions, not a paid Render Cron Job or Render Background Worker. The workflow `.github/workflows/propertydesk-ingestion.yml` runs every 15 minutes. It checks out the repository, installs the backend package, and runs one bounded batch:
 
