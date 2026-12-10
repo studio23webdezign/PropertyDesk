@@ -37,6 +37,9 @@ class FakeRepository:
     def source_is_runnable(self, source_id):
         return self.registered
 
+    def source_allowed_domains(self, source_id):
+        return {"data.example.gov.za"}
+
     def start_run(self, source_id):
         return "run-1"
 
@@ -124,3 +127,15 @@ def test_runner_marks_run_failed_without_leaking_provider_error():
     assert "sensitive provider response" not in str(error.value)
     assert repository.finished[0][1]["status"] == "failed"
     assert repository.finished[0][1]["error_summary"] == "Connector execution failed."
+
+
+def test_runner_rejects_http_client_hosts_outside_source_policy():
+    registry = ConnectorRegistry()
+    registry.register(ExampleConnector([]))
+    repository = FakeRepository()
+
+    with SafeHttpClient({"data.example.gov.za", "unrelated.example.org"}) as client:
+        with pytest.raises(ConnectorRunFailed, match="allow-list"):
+            ConnectorRunner(registry, repository, client).run("example")
+
+    assert repository.finished == []
