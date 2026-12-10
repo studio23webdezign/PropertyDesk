@@ -1,0 +1,17 @@
+services:
+  - type: worker
+    name: propertydesk-worker-preview
+    runtime: python
+    region: frankfurt
+    plan: starter
+    branch: sprint-10/resumable-ingestion
+    rootDir: backend
+    buildCommand: python -m pip install .
+    startCommand: python -m app.worker
+    autoDeployTrigger: off
+    maxShutdownDelaySeconds: 300
+    envVars:
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
