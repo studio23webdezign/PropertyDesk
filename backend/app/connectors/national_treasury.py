@@ -1,12 +1,13 @@
-"""National Treasury Municipal Finance API catalogue connector.
+"""National Treasury Municipal Finance API connector.
 
-This connector discovers dataset metadata only. Fact-level query endpoints are
-recorded as links for later scoped query services; it does not bulk-download
-or persist millions of financial facts during catalogue discovery.
+Discovers the live cube catalogue and retrieves genuine provider facts. The
+fact API is paginated and bounded per sync so an admin request cannot download
+an unbounded national dataset in one request.
 """
 import json
-from collections.abc import Sequence
-from urllib.parse import quote
+import re
+from collections.abc import Iterator, Sequence
+from urllib.parse import quote, urlencode
 
 from app.connectors.http import SafeHttpClient, SourceFetchError
 from app.connectors.models import ConnectorResource
@@ -16,10 +17,22 @@ API_ROOT = "https://municipaldata.treasury.gov.za/api"
 API_HOST = "municipaldata.treasury.gov.za"
 TERMS_URL = "https://municipalmoney.gov.za/terms"
 API_DOCS_URL = "https://municipaldata.treasury.gov.za/docs"
+ALLOWED_FACT_CUBES = frozenset({
+    "municipalities",
+    "incexp_v2",
+    "capital_v2",
+    "financial_position_v2",
+    "repmaint_v2",
+    "grants_v2",
+    "audit_opinions",
+    "uifwexp",
+})
+MAX_PAGE_SIZE = 1000
+MAX_SYNC_RECORDS = 25000
 
 
 class NationalTreasuryConnector:
-    """Discover National Treasury municipal-finance datasets."""
+    """Discover datasets and retrieve real facts from National Treasury."""
 
     def describe(self) -> SourceSummary:
         return SourceSummary(
@@ -30,19 +43,21 @@ class NationalTreasuryConnector:
             status="preview",
         )
 
-    def discover(self, client: SafeHttpClient) -> Sequence[ConnectorResource]:
-        response = client.get(f"{API_ROOT}/cubes")
+    @staticmethod
+    def _json_response(client: SafeHttpClient, url: str) -> dict:
+        response = client.get(url)
         if response.status_code != 200:
             raise SourceFetchError("National Treasury API returned an unexpected status.")
-
         try:
             payload = json.loads(response.content)
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise SourceFetchError("National Treasury API returned invalid JSON.") from exc
-
         if not isinstance(payload, dict) or payload.get("status") != "ok":
-            raise SourceFetchError("National Treasury API catalogue response was not successful.")
+            raise SourceFetchError("National Treasury API response was not successful.")
+        return payload
 
+    def discover(self, client: SafeHttpClient) -> Sequence[ConnectorResource]:
+        payload = self._json_response(client, f"{API_ROOT}/cubes")
         cubes = payload.get("data")
         if not isinstance(cubes, list) or len(cubes) > 200:
             raise SourceFetchError("National Treasury API catalogue has an invalid dataset list.")
@@ -52,15 +67,13 @@ class NationalTreasuryConnector:
         for cube in cubes:
             if not isinstance(cube, dict):
                 continue
-            name = cube.get("name")
-            label = cube.get("label")
+            name, label = cube.get("name"), cube.get("label")
             if not isinstance(name, str) or not isinstance(label, str):
                 continue
-            if not name.replace("_", "").isalnum() or len(name) > 80 or name in seen:
+            if not re.fullmatch(r"[a-z][a-z0-9_]{1,79}", name) or name in seen:
                 continue
             seen.add(name)
-            encoded_name = quote(name, safe="_")
-            dataset_url = f"{API_ROOT}/cubes/{encoded_name}"
+            dataset_url = f"{API_ROOT}/cubes/{quote(name, safe='_')}"
             description = cube.get("description")
             resources.append(
                 ConnectorResource(
@@ -74,8 +87,8 @@ class NationalTreasuryConnector:
                     download_permitted=True,
                     description=description if isinstance(description, str) else None,
                     access_notes=(
-                        "National Treasury JSON API. Credit National Treasury and the "
-                        "publication/update date. Dataset completeness depends on municipal submissions."
+                        "National Treasury JSON API. Credit National Treasury and display "
+                        "the source reporting period and retrieval date."
                     ),
                     metadata={
                         "provider": "National Treasury",
@@ -85,9 +98,86 @@ class NationalTreasuryConnector:
                         "aggregate_url": f"{dataset_url}/aggregate",
                         "api_docs_url": API_DOCS_URL,
                         "terms_url": TERMS_URL,
-                        "update_cycle": "quarterly",
-                        "discovery_mode": "catalogue_metadata",
+                        "discovery_mode": "live_catalogue",
                     },
                 )
             )
         return resources
+
+    def fetch_cube_model(self, client: SafeHttpClient, cube: str) -> dict:
+        if cube not in ALLOWED_FACT_CUBES:
+            raise ValueError("This Treasury cube is not enabled for retrieval.")
+        payload = self._json_response(client, f"{API_ROOT}/cubes/{cube}/model")
+        model = payload.get("model")
+        if not isinstance(model, dict):
+            raise SourceFetchError("National Treasury returned an invalid cube model.")
+        return model
+
+    def fetch_facts_page(
+        self,
+        client: SafeHttpClient,
+        cube: str,
+        *,
+        page: int = 1,
+        page_size: int = MAX_PAGE_SIZE,
+        municipality_code: str | None = None,
+        financial_year: int | None = None,
+    ) -> dict:
+        if cube not in ALLOWED_FACT_CUBES:
+            raise ValueError("This Treasury cube is not enabled for fact retrieval.")
+        if page < 1 or page_size < 1 or page_size > MAX_PAGE_SIZE:
+            raise ValueError("Invalid Treasury pagination values.")
+        cuts: list[str] = []
+        if municipality_code is not None:
+            if not re.fullmatch(r"[A-Z0-9]{2,8}", municipality_code):
+                raise ValueError("Municipality code must be a valid Treasury demarcation code.")
+            dimension = "municipality.demarcation_code" if cube == "municipalities" else "demarcation.code"
+            cuts.append(f'{dimension}:"{municipality_code}"')
+        if financial_year is not None:
+            if financial_year < 2000 or financial_year > 2100:
+                raise ValueError("Financial year is outside the supported range.")
+            cuts.append(f"financial_year_end.year:{financial_year}")
+        params = {"page": str(page), "pagesize": str(page_size)}
+        if cuts:
+            params["cut"] = "|".join(cuts)
+        url = f"{API_ROOT}/cubes/{cube}/facts?{urlencode(params)}"
+        payload = self._json_response(client, url)
+        rows = payload.get("data")
+        if not isinstance(rows, list):
+            raise SourceFetchError("National Treasury facts response has no data array.")
+        return payload
+
+    def iter_facts(
+        self,
+        client: SafeHttpClient,
+        cube: str,
+        *,
+        municipality_code: str | None = None,
+        financial_year: int | None = None,
+        max_records: int = MAX_SYNC_RECORDS,
+    ) -> Iterator[dict]:
+        if max_records < 1 or max_records > MAX_SYNC_RECORDS:
+            raise ValueError("Requested sync record limit is invalid.")
+        page = 1
+        yielded = 0
+        while yielded < max_records:
+            payload = self.fetch_facts_page(
+                client,
+                cube,
+                page=page,
+                page_size=min(MAX_PAGE_SIZE, max_records - yielded),
+                municipality_code=municipality_code,
+                financial_year=financial_year,
+            )
+            rows = payload["data"]
+            for row in rows:
+                if isinstance(row, dict):
+                    yield row
+                    yielded += 1
+                    if yielded >= max_records:
+                        return
+            total = payload.get("total_fact_count")
+            page_size = payload.get("page_size", len(rows))
+            if not rows or (isinstance(total, int) and page * page_size >= total):
+                return
+            page += 1
