@@ -27,6 +27,8 @@ MAX_ATTACHMENT_BYTES = 50_000_000
 MAX_ZIP_MEMBERS = 10_000
 MAX_ZIP_UNCOMPRESSED_BYTES = 250_000_000
 PROFILE_SAMPLE_ROWS = 100
+MAX_XLSX_SCAN_ROWS = 5_000
+MAX_XLSX_SCAN_COLUMNS = 256
 
 SENSITIVE_HEADER_TERMS = (
     "owner", "applicant", "beneficiary", "surname", "first name", "firstname",
@@ -104,10 +106,28 @@ def inspect_xlsx(content: bytes) -> dict[str, Any]:
     sheets = []
     try:
         for sheet in workbook.worksheets:
-            iterator = sheet.iter_rows(values_only=True)
+            declared_rows = sheet.max_row
+            declared_columns = sheet.max_column
+            scan_rows = min(declared_rows or (MAX_XLSX_SCAN_ROWS + 1), MAX_XLSX_SCAN_ROWS + 1)
+            scan_columns = min(declared_columns or MAX_XLSX_SCAN_COLUMNS, MAX_XLSX_SCAN_COLUMNS)
+            iterator = sheet.iter_rows(
+                min_row=1,
+                max_row=scan_rows,
+                min_col=1,
+                max_col=scan_columns,
+                values_only=True,
+            )
             first = next(iterator, None)
             if first is None:
-                sheets.append({"sheet": sheet.title, "rows_after_header": 0, "headers": []})
+                sheets.append({
+                    "sheet": sheet.title,
+                    "rows_after_header": 0,
+                    "headers": [],
+                    "scan_truncated": bool(
+                        (declared_rows or 0) > MAX_XLSX_SCAN_ROWS + 1
+                        or (declared_columns or 0) > MAX_XLSX_SCAN_COLUMNS
+                    ),
+                })
                 continue
             heading_values = list(first)
             while heading_values and (heading_values[-1] is None or not str(heading_values[-1]).strip()):
@@ -121,12 +141,21 @@ def inspect_xlsx(content: bytes) -> dict[str, Any]:
                 row_count += 1
                 if len(sample_rows) < PROFILE_SAMPLE_ROWS:
                     sample_rows.append(tuple(row))
-            flagged = _sensitive_headers(headers)
+            scan_truncated = bool(
+                (declared_rows or 0) > MAX_XLSX_SCAN_ROWS + 1
+                or (declared_columns or 0) > MAX_XLSX_SCAN_COLUMNS
+            )
             sheets.append({
                 "sheet": sheet.title,
                 "rows_after_header": row_count,
+                "rows_after_header_scanned": row_count,
+                "declared_max_row": declared_rows,
+                "declared_max_column": declared_columns,
+                "scan_limit_rows_including_header": MAX_XLSX_SCAN_ROWS + 1,
+                "scan_limit_columns": MAX_XLSX_SCAN_COLUMNS,
+                "scan_truncated": scan_truncated,
                 "headers": headers,
-                "sensitive_headers": flagged,
+                "sensitive_headers": _sensitive_headers(headers),
                 "column_profiles": _column_profiles(headers, sample_rows),
             })
     finally:
