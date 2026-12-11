@@ -16,6 +16,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+inspection = [
+  "pypdf>=5,<7",
+  "xlrd>=2,<3",
+]
 dev = [
   "pytest>=8,<10",
   "psycopg[binary]>=3.2,<4",
