@@ -38,11 +38,11 @@ APPROVED_RESOURCE_IDS = {
     "0f6ea92c-8dcc-4244-8e80-7cb69ad0de2e",  # M4 traffic counts
 }
 BLOCKED_HEADER_TERMS = (
-    "owner", "applicant", "beneficiary", "surname", "firstname", "first_name",
-    "last_name", "email", "telephone", "phone", "mobile", "identity", "id_number",
-    "passport", "account_number", " id ", "id_number", "property_id", "property_number",
-    "stand_number", " erf ", "erf_number", "property_address", "street_address",
-    "postal_address", "contact_person",
+    "owner", "applicant", "beneficiary", "surname", "firstname", "first name",
+    "last name", "email", "telephone", "phone", "mobile", "identity", "id number",
+    "passport", "account number", " id ", "property id", "property number",
+    "stand number", " erf ", "erf number", "property address", "street address",
+    "postal address", "contact person",
 )
 
 
@@ -77,7 +77,10 @@ def _validate_headers(headers: list[str]) -> None:
     if len(set(normalised)) != len(normalised):
         raise ValueError("Duplicate column headings; refusing ambiguous row mapping.")
     for header in normalised:
-        padded = f" {header.replace('-', ' ').replace('_', ' ')} "
+        # Treat spaces, underscores, hyphens and punctuation consistently so
+        # variants such as "Property Address" and "stand_number" are blocked.
+        words = re.sub(r"[^a-z0-9]+", " ", header).strip()
+        padded = f" {words} "
         if any(term in padded for term in BLOCKED_HEADER_TERMS):
             raise ValueError(
                 f"Potentially identifying column detected ({header!r}); "
