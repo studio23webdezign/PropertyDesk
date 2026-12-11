@@ -54,3 +54,35 @@ def test_format_detection_uses_magic_bytes_when_extension_is_missing():
     resource = {"metadata": {"format": "", "download_url": "https://datasets.edge.durban/file"}}
 
     assert detect_format(resource, b"%PDF-1.7") == "PDF"
+
+
+def test_xlsx_inspection_bounds_oversized_declared_worksheet(monkeypatch):
+    import openpyxl
+
+    class FakeSheet:
+        title = "Oversized"
+        max_row = 999_999
+        max_column = 16_384
+
+        def iter_rows(self, **kwargs):
+            assert kwargs["max_row"] == 5_001
+            assert kwargs["max_col"] == 256
+            return iter([("Year", "Count"), (2025, 12)])
+
+    class FakeWorkbook:
+        worksheets = [FakeSheet()]
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(openpyxl, "load_workbook", lambda *args, **kwargs: FakeWorkbook())
+
+    result = inspect_xlsx(b"not-used-by-mocked-loader")
+    sheet = result["sheets"][0]
+
+    assert sheet["rows_after_header"] == 1
+    assert sheet["rows_after_header_scanned"] == 1
+    assert sheet["scan_truncated"] is True
+    assert sheet["declared_max_row"] == 999_999
+    assert sheet["declared_max_column"] == 16_384
+
