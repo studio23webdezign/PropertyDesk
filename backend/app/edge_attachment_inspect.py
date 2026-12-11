@@ -109,9 +109,10 @@ def inspect_xlsx(content: bytes) -> dict[str, Any]:
             if first is None:
                 sheets.append({"sheet": sheet.title, "rows_after_header": 0, "headers": []})
                 continue
-            headers = [_normalise_header(value, i + 1) for i, value in enumerate(first)]
-            while headers and headers[-1].startswith("column_") and (len(first) < len(headers)):
-                headers.pop()
+            heading_values = list(first)
+            while heading_values and (heading_values[-1] is None or not str(heading_values[-1]).strip()):
+                heading_values.pop()
+            headers = [_normalise_header(value, i + 1) for i, value in enumerate(heading_values)]
             sample_rows = []
             row_count = 0
             for row in iterator:
@@ -300,7 +301,7 @@ def inspect_content(resource: dict[str, Any], content: bytes) -> dict[str, Any]:
     return result
 
 
-def _resource_rows(resource_id: str | None, offset: int, limit: int) -> list[dict[str, Any]]:
+def _resource_rows(resource_id: str | None, offset: int, limit: int, format_filter: str | None = None) -> list[dict[str, Any]]:
     params = {
         "select": "id,title,description,category,source_url,download_permitted,reuse_permission,metadata",
         "source_id": f"eq.{SOURCE_ID}",
@@ -310,6 +311,8 @@ def _resource_rows(resource_id: str | None, offset: int, limit: int) -> list[dic
     }
     if resource_id:
         params["metadata->>resource_id"] = f"eq.{resource_id}"
+    if format_filter:
+        params["metadata->>format"] = f"eq.{format_filter.strip().upper()}"
     rows, _ = db._get_rows("pd_resources", params)
     return rows
 
@@ -367,23 +370,35 @@ def main() -> None:
     if args.offset < 0 or not 1 <= args.limit <= 50:
         parser.error("--offset must be non-negative and --limit must be between 1 and 50.")
 
-    resources = _resource_rows(args.resource_id, args.offset, 1 if args.resource_id else args.limit)
-    if args.resource_id and not resources:
-        parser.error("Resource ID was not found in the EDGE catalogue.")
-    if args.format_filter:
-        wanted = args.format_filter.strip().upper()
-        resources = [r for r in resources if str((r.get("metadata") or {}).get("format") or "").upper() == wanted]
-
     reports = []
+    resources_requested = 0
     with SafeHttpClient({SOURCE_HOST}, max_response_bytes=MAX_ATTACHMENT_BYTES, timeout=60.0) as client:
-        for resource in resources:
-            reports.append(inspect_resource(resource, client))
+        if args.resource_id:
+            resources = _resource_rows(args.resource_id, 0, 1)
+            if not resources:
+                parser.error("Resource ID was not found in the EDGE catalogue.")
+            for resource in resources:
+                reports.append(inspect_resource(resource, client))
+                resources_requested += 1
+        else:
+            next_offset = args.offset
+            while True:
+                resources = _resource_rows(None, next_offset, args.limit, args.format_filter)
+                if not resources:
+                    break
+                for resource in resources:
+                    reports.append(inspect_resource(resource, client))
+                    resources_requested += 1
+                next_offset += len(resources)
+                if len(resources) < args.limit:
+                    break
     output = {
         "source_id": SOURCE_ID,
         "mode": "read_only_inspection",
         "offset": args.offset,
-        "requested_limit": args.limit,
-        "resources_requested": len(resources),
+        "batch_size": args.limit,
+        "format_filter": args.format_filter,
+        "resources_requested": resources_requested,
         "resources": reports,
         "ingestion_performed": False,
         "attachment_bytes_persisted": False,
