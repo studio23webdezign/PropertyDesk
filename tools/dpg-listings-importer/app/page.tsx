@@ -295,7 +295,7 @@ function dpg_gallery_repair_page() {
     </div>
     <?php
 }
-\`;
+`;
     const blob = new Blob([script], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
