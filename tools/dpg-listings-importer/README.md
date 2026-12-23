@@ -22,14 +22,14 @@ Create a fine-grained personal access token restricted to this repository with *
 
 ## Current extraction strategy
 
-The server route requests the paginated agent pages, discovers property detail URLs, then extracts common metadata, text labels, and image URLs. DPG may block server-side requests or render content in a way that requires a browser. When no listings are returned, DPG may be blocking server requests or requiring a full browser session. The current build reports that limitation rather than bypassing access controls.
+The server route requests paginated agent pages, discovers individual property URLs, and extracts each detail page using layered sources: Schema.org JSON-LD, DPG embedded `listing_event` / `request` objects, page metadata, visible content, and the image gallery. The structured extractor captures asking price and currency, location, coordinates, agent details, listing and branch IDs, land/building measurements, amenities, publication dates, and all detected gallery images. Existing narrative extraction remains in place for the full property description and room counts. DPG may block server-side requests or render content in a way that requires a browser; the importer reports that limitation rather than bypassing access controls.
 
 ## XML behavior
 
 - Preserves all existing WXR channel content and listing items.
 - Skips listing URLs already present in the XML.
 - Creates `myhome_listing` entries and WXR attachment entries for extracted image URLs.
-- Maps bedrooms, bathrooms, floor/erf size, price, listing status, property type, address, and source URL where detected.
+- Maps bedrooms, bathrooms, floor/erf size, price, listing status, property type, address, and source URL where detected.\n- Stores additional DPG provenance and structured fields as `dpg_*` post metadata, including coordinates, agent contact details, amenities, source dates, currency, listing ID, and branch ID.
 - Validates the generated XML before sending a GitHub commit.
 - Uses the existing MyHome meta keys found in the current export. Verify importer behavior and taxonomy slugs on a staging WordPress site before production import.
 
