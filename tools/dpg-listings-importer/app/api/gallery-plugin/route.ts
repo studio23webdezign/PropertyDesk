@@ -42,7 +42,7 @@ function propertydesk_dpg_repair_all_galleries() {
         }
         $attachments = array_values(array_unique(array_map('intval', $attachments)));
         if (!$attachments) { $without_images++; continue; }
-        update_post_meta($listing_id, 'myhome_145', $attachments);
+        update_post_meta($listing_id, 'myhome_145', array_map('strval', $attachments));
         set_post_thumbnail($listing_id, $attachments[0]);
         $repaired++; $images_total += count($attachments);
     }
