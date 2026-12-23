@@ -13,7 +13,7 @@ type Listing = {
 
 const HOSTS = new Set(["www.dpgprop.co.za", "dpgprop.co.za"]);
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36";
-const clean = (v: string | undefined | null) => (v || "").replace(/\\s+/g, " ").trim();
+const clean = (v: string | undefined | null) => (v || "").replace(/\s+/g, " ").trim();
 const absolute = (src: string, base: string) => {
   try { const u = new URL(src, base); return /^https?:$/.test(u.protocol) ? u.href : ""; } catch { return ""; }
 };
@@ -34,7 +34,7 @@ const firstText = ($: ReturnType<typeof load>, selectors: string[]) => {
 function isPropertyUrl(raw: string, base: string) {
   try {
     const u = new URL(raw, base);
-    return HOSTS.has(u.hostname) && /^\\/results\\/(?!agent\\/)[^?#]+\\/\\d+\\/?$/i.test(u.pathname);
+    return HOSTS.has(u.hostname) && /^\/results\/(?!agent\/)[^?#]+\/\d+\/?$/i.test(u.pathname);
   } catch { return false; }
 }
 function extractImages($: ReturnType<typeof load>, url: string) {
@@ -42,20 +42,20 @@ function extractImages($: ReturnType<typeof load>, url: string) {
   const add = (raw?: string) => {
     if (!raw) return;
     const full = absolute(raw, url);
-    if (full && /cloudfront\\.net\\/media\\/uploads\\//i.test(full) && !/theme-settings|logo|icon|avatar|placeholder/i.test(full)) found.add(full);
+    if (full && /cloudfront\.net\/media\/uploads\//i.test(full) && !/theme-settings|logo|icon|avatar|placeholder/i.test(full)) found.add(full);
   };
   add(meta($, ["og:image"]));
   // Gallery links generally contain the full-size image; prefer these over thumbnail src values.
   $("a[href]").each((_, el) => {
     const href = $(el).attr("href") || "";
-    if (/cloudfront\\.net\\/media\\/uploads\\//i.test(href)) add(href);
+    if (/cloudfront\.net\/media\/uploads\//i.test(href)) add(href);
   });
   $("img").each((_, el) => {
     const node = $(el);
     for (const attr of ["data-src", "data-lazy-src", "data-original", "src"]) add(node.attr(attr));
     for (const attr of ["srcset", "data-srcset"]) {
       const srcset = node.attr(attr) || "";
-      const candidate = srcset.split(",").map(x => x.trim().split(/\\s+/)[0]).filter(Boolean).pop();
+      const candidate = srcset.split(",").map(x => x.trim().split(/\s+/)[0]).filter(Boolean).pop();
       add(candidate);
     }
   });
@@ -71,31 +71,31 @@ function parseDetail(html: string, url: string): Listing {
     return "";
   };
 
-  const price = pick([/(R\\s?[\\d,]+(?:\\.\\d{2})?(?:\\s?(?:pm|per month|p\\/m))?)/i]);
-  const reference = pick([/Web\\s+Ref\\.?\\s*([A-Z0-9-]+)/i, /Reference\\s*(?:No\\.?|Number)?\\s*[:#-]?\\s*([A-Z0-9-]+)/i]);
+  const price = pick([/(R\s?[\d,]+(?:\.\d{2})?(?:\s?(?:pm|per month|p\/m))?)/i]);
+  const reference = pick([/Web\s+Ref\.?\s*([A-Z0-9-]+)/i, /Reference\s*(?:No\.?|Number)?\s*[:#-]?\s*([A-Z0-9-]+)/i]);
   const locationHeading = firstText($, ["main h2", "h2"]);
   const location = locationHeading && !/features|overview|finance/i.test(locationHeading) ? locationHeading : "";
   const address = firstText($, ["[itemprop=streetAddress]", ".property-address", ".listing-address"]);
   const city = location || address.split(",").slice(-1)[0]?.trim() || "";
 
   const numberAfter = (label: string) => pick([
-    new RegExp("(\\\\d+(?:\\\\.\\\\d+)?)\\\\s*(?:" + label + ")\\\\b", "i"),
-    new RegExp("(?: " + label + ")\\\\s*[:：]?\\\\s*(\\\\d+(?:\\\\.\\\\d+)?)", "i")
+    new RegExp("(\\d+(?:\\.\\d+)?)\\s*(?:" + label + ")\\b", "i"),
+    new RegExp("(?: " + label + ")\\s*[:：]?\\s*(\\d+(?:\\.\\d+)?)", "i")
   ]);
-  const bedrooms = pick([/(\\d+)\\s+Bedrooms?\\b/i, /(\\d+)\\s+Beds?\\b/i]);
-  const bathrooms = pick([/(\\d+)\\s+Bathrooms?\\b/i, /(\\d+)\\s+Baths?\\b/i]);
-  const garages = pick([/(\\d+)\\s+Garages?\\b/i, /(\\d+)\\s+Garage\\b/i]);
-  const floorSize = pick([/Floor\\s+size\\s*([\\d,.]+\\s*(?:m²|m2|sqm))/i, /Building\\s+size\\s*([\\d,.]+\\s*(?:m²|m2|sqm))/i]);
-  const erfSize = pick([/(?:Land|Erf)\\s+size\\s*([\\d,.]+\\s*(?:Ha|ha|m²|m2|sqm))/i]);
+  const bedrooms = pick([/(\d+)\s+Bedrooms?\b/i, /(\d+)\s+Beds?\b/i]);
+  const bathrooms = pick([/(\d+)\s+Bathrooms?\b/i, /(\d+)\s+Baths?\b/i]);
+  const garages = pick([/(\d+)\s+Garages?\b/i, /(\d+)\s+Garage\b/i]);
+  const floorSize = pick([/Floor\s+size\s*([\d,.]+\s*(?:m²|m2|sqm))/i, /Building\s+size\s*([\d,.]+\s*(?:m²|m2|sqm))/i]);
+  const erfSize = pick([/(?:Land|Erf)\s+size\s*([\d,.]+\s*(?:Ha|ha|m²|m2|sqm))/i]);
 
   // Keep the actual overview paragraphs; do not use the full page text as a description.
   let description = meta($, ["og:description", "description"]);
   const paragraphs = $("main p").map((_, el) => clean($(el).text())).get().filter(text =>
     text.length > 35 && !/disclaimer|prospective purchasers|monthly bond repayment|contact me/i.test(text)
   );
-  if (paragraphs.length) description = paragraphs.join("\\n\\n");
+  if (paragraphs.length) description = paragraphs.join("\n\n");
   if (!description) {
-    const overview = mainText.match(/(?:Overview)([\\s\\S]*?)(?:Features|Location|Finance)/i);
+    const overview = mainText.match(/(?:Overview)([\s\S]*?)(?:Features|Location|Finance)/i);
     if (overview?.[1]) description = clean(overview[1]);
   }
 
@@ -154,7 +154,7 @@ export async function POST(req: NextRequest) {
           if (!response.ok) return null;
           const listing = parseDetail(await response.text(), url);
           // Reject generic/search pages even if the source returned an unexpected redirect.
-          return listing.title && !/properties?\\s*\\|\\s*dormehl|browse our selection/i.test(listing.title) ? listing : null;
+          return listing.title && !/properties?\s*\|\s*dormehl|browse our selection/i.test(listing.title) ? listing : null;
         } catch { return null; }
       }));
       listings.push(...batch.filter((x): x is Listing => !!x));
