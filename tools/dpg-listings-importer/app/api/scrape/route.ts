@@ -78,7 +78,7 @@ function parseDetail(html: string, url: string): Listing {
     return "";
   };
 
-  const price = pick([/R\s?[\d,]+(?:\.\d{2})?(?:\s?(?:pm|per month|p\/m))?/i]);
+  const price = pick([/(R\s?[\d,]+(?:\.\d{2})?(?:\s?(?:pm|per month|p\/m))?)/i]);
   const reference = pick([/Web\s+Ref\.?\s*([A-Z0-9-]+)/i, /Reference\s*(?:No\.?|Number)?\s*[:#-]?\s*([A-Z0-9-]+)/i]);
   const address = firstText($, ["[itemprop=streetAddress]", ".property-address", ".listing-address"]);
   const location = firstText($, ["main h2", "h2"]).split(/Features|Finance/i)[0].trim();
