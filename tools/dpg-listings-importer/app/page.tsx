@@ -13,7 +13,7 @@ const XML_URL = "https://raw.githubusercontent.com/studio23webdezign/PropertyDes
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const cdata = (s: string) => "<![CDATA[" + s.replace(/]]>/g, "]]]]><![CDATA[>") + "]]>";
 const slug = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 180);
-const cleanListingTitle = (s: string) => s.replace(/\\s*\\|\\s*Dormehl Phalane Property Group\\s*$/i, "").trim();
+const cleanListingTitle = (s: string) => s.replace(/\s*\|\s*Dormehl Phalane Property Group\s*$/i, "").trim();
 const phpArray = (ids: number[]) => ids.length ? `a:${ids.length}:{${ids.map((id, i) => `i:${i};s:${String(id).length}:"${id}";`).join("")}}` : "a:0:{}";
 const metaXml = (key: string, value: string) => `<wp:postmeta><wp:meta_key>${cdata(key)}</wp:meta_key><wp:meta_value>${cdata(value)}</wp:meta_value></wp:postmeta>`;
 function buildItems(listings: Listing[], xml: string) {
