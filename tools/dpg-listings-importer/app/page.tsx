@@ -59,7 +59,7 @@ function buildItems(listings: Listing[], xml: string) {
     const imageItems = listing.images.map((image, i) => {
       const imageId = imageIds[i];
       const fileName = image.split("/").pop()?.split("?")[0] || `property-${postId}-${i + 1}.jpg`;
-      return `<item><title>${cdata(fileName)}</title><link>${esc(image)}</link><pubDate>Wed, 23 Dec 2026 12:00:00 +0000</pubDate><dc:creator><![CDATA[admin]]></dc:creator><guid isPermaLink="false">${esc(image)}</guid><description></description><content:encoded><![CDATA[]]></content:encoded><excerpt:encoded><![CDATA[]]></excerpt:encoded><wp:post_id>${imageId}</wp:post_id><wp:post_date><![CDATA[2026-12-23 12:00:00]]></wp:post_date><wp:post_date_gmt><![CDATA[2026-12-23 12:00:00]]></wp:post_date_gmt><wp:post_modified><![CDATA[2026-12-23 12:00:00]]></wp:post_modified><wp:post_modified_gmt><![CDATA[2026-12-23 12:00:00]]></wp:post_modified_gmt><wp:comment_status><![CDATA[closed]]></wp:comment_status><wp:ping_status><![CDATA[closed]]></wp:ping_status><wp:post_name>${cdata(slug(fileName))}</wp:post_name><wp:status><![CDATA[inherit]]></wp:status><wp:post_parent>${postId}</wp:post_parent><wp:menu_order>0</wp:menu_order><wp:post_type><![CDATA[attachment]]></wp:post_type><wp:post_password><![CDATA[]]></wp:post_password><wp:is_sticky>0</wp:is_sticky><wp:attachment_url>${esc(image)}</wp:attachment_url></item>`;
+      return `<item><title>${cdata(fileName)}</title><link>${esc(image)}</link><pubDate>Wed, 23 Dec 2026 12:00:00 +0000</pubDate><dc:creator><![CDATA[admin]]></dc:creator><guid isPermaLink="false">${esc(image)}</guid><description></description><content:encoded><![CDATA[]]></content:encoded><excerpt:encoded><![CDATA[]]></excerpt:encoded><wp:post_id>${imageId}</wp:post_id><wp:post_date><![CDATA[2026-12-23 12:00:00]]></wp:post_date><wp:post_date_gmt><![CDATA[2026-12-23 12:00:00]]></wp:post_date_gmt><wp:post_modified><![CDATA[2026-12-23 12:00:00]]></wp:post_modified><wp:post_modified_gmt><![CDATA[2026-12-23 12:00:00]]></wp:post_modified_gmt><wp:comment_status><![CDATA[closed]]></wp:comment_status><wp:ping_status><![CDATA[closed]]></wp:ping_status><wp:post_name>${cdata(slug(fileName))}</wp:post_name><wp:status><![CDATA[inherit]]></wp:status><wp:post_parent>0</wp:post_parent><wp:menu_order>0</wp:menu_order><wp:post_type><![CDATA[attachment]]></wp:post_type><wp:post_password><![CDATA[]]></wp:post_password><wp:is_sticky>0</wp:is_sticky><wp:attachment_url>${esc(image)}</wp:attachment_url></item>`;
     }).join("");
     items.push(`<item><title>${cdata(cleanListingTitle(listing.title))}</title><link>https://northernrealityestate.co.za/?post_type=myhome_listing&amp;p=${postId}</link><pubDate>Wed, 23 Dec 2026 12:00:00 +0000</pubDate><dc:creator><![CDATA[admin]]></dc:creator><guid isPermaLink="false">https://northernrealityestate.co.za/?post_type=myhome_listing&amp;p=${postId}</guid><description></description><content:encoded>${cdata(listing.description + (listing.url ? `\n\nOriginal listing: ${listing.url}` : ""))}</content:encoded><excerpt:encoded><![CDATA[]]></excerpt:encoded><wp:post_id>${postId}</wp:post_id><wp:post_date><![CDATA[2026-12-23 12:00:00]]></wp:post_date><wp:post_date_gmt><![CDATA[2026-12-23 12:00:00]]></wp:post_date_gmt><wp:post_modified><![CDATA[2026-12-23 12:00:00]]></wp:post_modified><wp:post_modified_gmt><![CDATA[2026-12-23 12:00:00]]></wp:post_modified_gmt><wp:comment_status><![CDATA[closed]]></wp:comment_status><wp:ping_status><![CDATA[closed]]></wp:ping_status><wp:post_name>${cdata(slug(cleanListingTitle(listing.title)) + "-" + postId)}</wp:post_name><wp:status><![CDATA[publish]]></wp:status><wp:post_parent>0</wp:post_parent><wp:menu_order>0</wp:menu_order><wp:post_type><![CDATA[myhome_listing]]></wp:post_type><wp:post_password><![CDATA[]]></wp:post_password><wp:is_sticky>0</wp:is_sticky>${categories}${metas}</item>${imageItems}`);
     added++;
@@ -206,13 +206,22 @@ function dpg_gallery_repair_page() {
                 continue;
             }
 
+            // Reuse previously repaired photos, including detached gallery attachments.
             $existing = get_posts([
+                'post_type' => 'attachment',
+                'post_status' => 'inherit',
+                'numberposts' => -1,
+                'fields' => 'ids',
+                'meta_key' => '_dpg_source_image_url'
+            ]);
+            $listing_attachments = get_posts([
                 'post_type' => 'attachment',
                 'post_status' => 'inherit',
                 'post_parent' => $listing_id,
                 'numberposts' => -1,
                 'fields' => 'ids'
             ]);
+            $existing = array_values(array_unique(array_merge($existing, $listing_attachments)));
             $gallery_ids = [];
 
             foreach ($urls as $url) {
@@ -262,6 +271,9 @@ function dpg_gallery_repair_page() {
                     $downloaded++;
                 }
 
+                // Gallery photos must not be child attachments: MyHome displays those as Documents.
+                wp_update_post(['ID' => $attachment_id, 'post_parent' => 0]);
+                update_post_meta($attachment_id, '_dpg_source_image_url', $url);
                 $gallery_ids[] = (int) $attachment_id;
             }
 
@@ -285,7 +297,7 @@ function dpg_gallery_repair_page() {
     ?>
     <div class="wrap">
       <h1>DPG MyHome Gallery Repair</h1>
-      <p>Downloads the DPG image URLs saved in each imported listing, creates WordPress media attachments, and reconnects the MyHome gallery and featured image. AVIF and WebP uploads are allowed. Only HTTPS images hosted on the DPG CloudFront media host are downloaded.</p>
+      <p>Downloads DPG photos and connects them through MyHome gallery metadata (myhome_344) and the featured image. Photos are detached from the listing so they do not appear as Documents. AVIF and WebP uploads are allowed. Only HTTPS images hosted on the DPG CloudFront media host are downloaded.</p>
       <?php if ($result) : ?>
         <div class="notice notice-success"><p><strong>Gallery repair finished.</strong>
         Listings found: <?php echo esc_html($result['total']); ?>.
