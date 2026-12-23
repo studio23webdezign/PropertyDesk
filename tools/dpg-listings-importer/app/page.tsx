@@ -32,7 +32,8 @@ function buildItems(listings: Listing[], xml: string) {
     if (existingLinks.has(listing.url) || seen.has(listing.url)) { skipped++; continue; }
     seen.add(listing.url);
     const postId = nextId++;
-    const imageIds = listing.images.map(() => nextId++);
+    const uniqueImages = [...new Map(listing.images.map(image => [image.split("?")[0], image])).values()];
+    const imageIds = uniqueImages.map(() => nextId++);
     const categories = [
       listing.propertyType ? `<category domain="myhome_14" nicename="${slug(listing.propertyType)}">${cdata(listing.propertyType)}</category>` : "",
       `<category domain="myhome_5495" nicename="${slug(listing.status)}">${cdata(listing.status)}</category>`,
@@ -44,7 +45,7 @@ function buildItems(listings: Listing[], xml: string) {
       metaXml("myhome_5974_myhome_13", listing.status === "For Rent" ? listing.price.replace(/[^0-9.]/g, "") : ""),
       metaXml("myhome_153_address", mapAddress), metaXml("myhome_344", phpArray(imageIds)),
       metaXml("myhome_153_lat", listing.latitude), metaXml("myhome_153_lng", listing.longitude),
-      metaXml("dpg_image_urls", JSON.stringify(listing.images)),
+      metaXml("dpg_image_urls", JSON.stringify(uniqueImages)),
       ...(imageIds.length ? [metaXml("_thumbnail_id", String(imageIds[0]))] : []),
       metaXml("dpg_source_url", listing.url), metaXml("dpg_reference", listing.reference),
       metaXml("dpg_garages", listing.garages), metaXml("dpg_erf_size", listing.erfSize),
@@ -56,10 +57,10 @@ function buildItems(listings: Listing[], xml: string) {
       metaXml("dpg_branch_id", listing.branchId), metaXml("dpg_features", listing.features.join(" | ")),
       metaXml("dpg_date_posted", listing.datePosted), metaXml("dpg_date_modified", listing.dateModified),
     ].join("");
-    const imageItems = listing.images.map((image, i) => {
+    const imageItems = uniqueImages.map((image, i) => {
       const imageId = imageIds[i];
       const sourceName = image.split("/").pop()?.split("?")[0] || `property-${postId}-${i + 1}`;
-      const fileName = sourceName.replace(/\\.(?:avif|webp|png|jpe?g)$/i, "") + ".jpg";
+      const fileName = sourceName.replace(/\.(?:avif|webp|png|jpe?g)$/i, "") + ".jpg";
       const imageUrl = `https://dpg-listings-importer.vercel.app/api/image/${encodeURIComponent(fileName)}?src=${encodeURIComponent(image)}`;
       return `<item><title>${cdata(fileName)}</title><link>${esc(imageUrl)}</link><pubDate>Wed, 23 Dec 2026 12:00:00 +0000</pubDate><dc:creator><![CDATA[admin]]></dc:creator><guid isPermaLink="false">${esc(imageUrl)}</guid><description></description><content:encoded><![CDATA[]]></content:encoded><excerpt:encoded><![CDATA[]]></excerpt:encoded><wp:post_id>${imageId}</wp:post_id><wp:post_date><![CDATA[2026-12-23 12:00:00]]></wp:post_date><wp:post_date_gmt><![CDATA[2026-12-23 12:00:00]]></wp:post_date_gmt><wp:post_modified><![CDATA[2026-12-23 12:00:00]]></wp:post_modified><wp:post_modified_gmt><![CDATA[2026-12-23 12:00:00]]></wp:post_modified_gmt><wp:comment_status><![CDATA[closed]]></wp:comment_status><wp:ping_status><![CDATA[closed]]></wp:ping_status><wp:post_name>${cdata(slug(fileName))}</wp:post_name><wp:status><![CDATA[inherit]]></wp:status><wp:post_parent>0</wp:post_parent><wp:menu_order>0</wp:menu_order><wp:post_type><![CDATA[attachment]]></wp:post_type><wp:post_password><![CDATA[]]></wp:post_password><wp:is_sticky>0</wp:is_sticky><wp:attachment_url>${esc(imageUrl)}</wp:attachment_url></item>`;
     }).join("");
@@ -141,7 +142,7 @@ export default function Home() {
       const parsed = new DOMParser().parseFromString(built.xml, "application/xml");
       if (parsed.querySelector("parsererror")) throw new Error("Generated XML failed validation; no file was downloaded.");
       setGeneratedXml(built.xml);
-      setMessage(`WordPress XML generated and validated: ${built.added} listing(s), ${selectedListings.reduce((n, x) => n + x.images.length, 0)} image attachment(s). Download started. This does not import listings into WordPress.`);
+      setMessage(`WordPress XML generated and validated: ${built.added} listing(s), ${selectedListings.reduce((n, x) => n + new Set(x.images.map(image => image.split("?")[0])).size, 0)} image attachment(s). Download started. This does not import listings into WordPress.`);
       const blob = new Blob([built.xml], { type: "application/xml;charset=utf-8" });
       const objectUrl = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
