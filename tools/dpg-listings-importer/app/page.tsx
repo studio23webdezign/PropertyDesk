@@ -13,7 +13,8 @@ type Listing = {
 };
 
 const AGENT_URL = "https://www.dpgprop.co.za/results/agricultural/for-sale/louis-trichardt/levubu/farm/515695/";
-const XML_URL = "https://raw.githubusercontent.com/studio23webdezign/PropertyDesk/main/northernrealityestate.WordPress.2026-12-23.xml";
+const XML_PATH = "northernrealityestate.WordPress.2026-12-23 (7).xml";
+const XML_URL = "https://raw.githubusercontent.com/studio23webdezign/PropertyDesk/main/northernrealityestate.WordPress.2026-12-23%20(7).xml";
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const cdata = (s: string) => "<![CDATA[" + s.replace(/]]>/g, "]]]]><![CDATA[>") + "]]>";
 const slug = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 180);
@@ -75,6 +76,7 @@ export default function Home() {
   const [listings, setListings] = useState<Listing[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [generatedXml, setGeneratedXml] = useState("");
   const [error, setError] = useState("");
   const [progress, setProgress] = useState("");
   const [selected, setSelected] = useState<Record<string, boolean>>({});
@@ -138,16 +140,17 @@ export default function Home() {
       const check = new DOMParser().parseFromString(built.xml, "application/xml");
       if (check.querySelector("parsererror")) throw new Error("Generated XML failed validation; no GitHub changes were made.");
       setMessage(`Validated XML. Adding ${built.added} listings; skipping ${built.skipped} duplicates. Committing...`);
-      const get = await fetch(`https://api.github.com/repos/studio23webdezign/PropertyDesk/contents/northernrealityestate.WordPress.2026-12-23.xml?ref=${encodeURIComponent(branch)}`, { headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" } });
+      const get = await fetch(`https://api.github.com/repos/studio23webdezign/PropertyDesk/contents/${encodeURIComponent(XML_PATH)}?ref=${encodeURIComponent(branch)}`, { headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" } });
       if (!get.ok) throw new Error("GitHub could not read the target file/branch. Check token permissions and branch name.");
       const file = await get.json();
-      const put = await fetch("https://api.github.com/repos/studio23webdezign/PropertyDesk/contents/northernrealityestate.WordPress.2026-12-23.xml", {
+      const put = await fetch(`https://api.github.com/repos/studio23webdezign/PropertyDesk/contents/${encodeURIComponent(XML_PATH)}`, {
         method: "PUT", headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" },
         body: JSON.stringify({ message: `Import ${built.added} DPG agent listings into MyHome XML`, content: btoa(unescape(encodeURIComponent(built.xml))), sha: file.sha, branch }),
       });
       const result = await put.json();
       if (!put.ok) throw new Error(result.message || "GitHub commit failed.");
-      setMessage(`Success. Added ${built.added} property listings and ${selectedListings.reduce((n, x) => n + x.images.length, 0)} linked image attachments. Commit: ${result.commit?.sha?.slice(0, 12)}`);
+      setGeneratedXml(built.xml);
+      setMessage(`GitHub XML updated successfully: ${built.added} listing(s) added and ${selectedListings.reduce((n, x) => n + x.images.length, 0)} image attachment reference(s) included. This has NOT imported anything into WordPress. Download the XML below, then import it in WordPress → Tools → Import → WordPress. Commit: ${result.commit?.sha?.slice(0, 12)}`);
     } catch (e) { setError(e instanceof Error ? e.message : "GitHub import failed"); }
     finally { setBusy(false); }
   }
@@ -306,6 +309,15 @@ function dpg_gallery_repair_page() {
     URL.revokeObjectURL(url);
   }
 
+  function downloadGeneratedXml() {
+    if (!generatedXml) return;
+    const blob = new Blob([generatedXml], { type: "application/xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = XML_PATH; a.click();
+    URL.revokeObjectURL(url);
+  }
+
   function downloadPreview() {
     const a = document.createElement("a");
     const blob = new Blob([JSON.stringify(selectedListings, null, 2)], { type: "application/json" });
@@ -322,7 +334,7 @@ function dpg_gallery_repair_page() {
       <div className="hint">Paste an individual property URL to test one listing directly, or an agent results URL to scan its selected page range. Category/search pages are rejected.</div>
       <button className="primary" disabled={busy} onClick={scrape}>{busy ? "Working..." : "Extract property data"} <span>↗</span></button>
     </section>
-    {(progress || error || message) && <section className="status"><div>{progress}</div>{message && <p className="success">{message}</p>}{error && <p className="error">{error}</p>}</section>}
+    {(progress || error || message) && <section className="status"><div>{progress}</div>{message && <p className="success">{message}</p>}{error && <p className="error">{error}</p>}{generatedXml && <><button className="primary" type="button" onClick={downloadGeneratedXml}>Download updated WordPress XML</button><p className="hint">Next: upload this XML in your WordPress dashboard under Tools → Import → WordPress. The GitHub commit alone does not create WordPress listings.</p></>}</section>}
     {listings.length > 0 && <section className="panel">
       <div className="sectionHead"><div><span className="step">02</span><h2>Review extracted properties</h2></div><strong>{selectedListings.length} / {listings.length} selected</strong></div>
       <div className="toolbar"><button className="subtle" onClick={()=>setSelected({})}>Select all</button><button className="subtle" onClick={()=>setSelected(Object.fromEntries(listings.map(x=>[x.url,false])))}>Clear selection</button><button className="subtle" onClick={downloadPreview}>Export JSON preview</button></div>
@@ -330,12 +342,12 @@ function dpg_gallery_repair_page() {
 <p>{[x.suburb, x.province].filter(Boolean).join(", ")}{x.agentName ? " · Agent: " + x.agentName : ""}{x.features?.length ? " · " + x.features.join(", ") : ""}</p><a href={x.url} target="_blank" rel="noreferrer">Open source listing ↗</a></div></article>)}</div>
     </section>}
     <section className="panel">
-      <div className="sectionHead"><div><span className="step">03</span><h2>Commit to GitHub</h2></div><span className="muted">studio23webdezign / PropertyDesk</span></div>
+      <div className="sectionHead"><div><span className="step">03</span><h2>Build WordPress XML & save to GitHub</h2></div><span className="muted">studio23webdezign / PropertyDesk</span></div>
       <label>Target branch<input value={branch} onChange={e=>setBranch(e.target.value)} /></label>
       <label>GitHub personal access token<input type="password" autoComplete="off" value={token} onChange={e=>setToken(e.target.value)} placeholder="github_pat_..." /></label>
       <div className="hint">Token is held only in this browser tab and sent directly to GitHub. Use a fine-grained token restricted to PropertyDesk with Contents: Read and write. Never paste a token into a shared computer.</div>
-      <button className="primary" disabled={busy || selectedListings.length===0} onClick={commitToGitHub}>Validate XML & commit to GitHub <span>→</span></button>
-      <div className="hint">After importing the XML into WordPress, install the gallery repair plugin below and run Tools → DPG Gallery Repair. It downloads the saved DPG image URLs into your WordPress Media Library, then connects them to each MyHome gallery and featured image.</div>
+      <button className="primary" disabled={busy || selectedListings.length===0} onClick={commitToGitHub}>Validate XML & save to GitHub <span>→</span></button>
+      <div className="hint">Important: this step only creates and saves a WordPress XML export in GitHub. It does not publish listings to WordPress. Download the generated XML after saving, import it through WordPress → Tools → Import → WordPress, then run Tools → DPG Gallery Repair to download and connect the property photos.</div>
       <button className="subtle" type="button" onClick={downloadGalleryRepair}>Download MyHome gallery repair plugin (.php)</button>
     </section>
     <footer><span>PropertyDesk · DPG importer</span><span>Existing XML entries are preserved · duplicate source URLs are skipped</span></footer>
