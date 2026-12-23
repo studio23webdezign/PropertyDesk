@@ -153,9 +153,9 @@ function parseDetail(html: string, url: string): Listing {
     return copy.html() || "";
   };
 
-  // DPG pages expose the real marketing copy in the Overview panel, but
-  // the panel markup varies between property categories and page generations.
-  // Resolve the panel using every common tab-target attribute first.
+  // Extract the actual marketing copy, not the title/feature summary.
+  // DPG's Overview tab can be a link to a differently named panel, and some
+  // page layouts place the narrative directly in the main content instead.
   const overviewLink = $("a,[role='tab'],button").filter((_, el) =>
     clean($(el).text()).toLowerCase() === "overview"
   ).first();
@@ -169,15 +169,18 @@ function parseDetail(html: string, url: string): Listing {
     ...targetValues,
     "#overview",
     "[id*='overview' i]",
-    "[class*='overview' i]",
     "[data-tab='overview']",
-    "[data-bs-target*='overview']"
+    "[aria-labelledby*='overview' i]"
   ];
   let overviewPanel: any = null;
   for (const selector of overviewSelectors) {
     let candidate: any;
     try { candidate = $(selector).first(); } catch { continue; }
-    if (candidate?.length && candidate.text().trim().length > 35) {
+    const candidateText = clean(candidate?.text());
+    // Reject tab wrappers and metadata-only matches. A genuine Overview
+    // panel contains substantive marketing copy, not just a title or sizes.
+    if (candidate?.length && candidateText.length >= 180 &&
+        !/^(overview|features|location|finance)$/i.test(candidateText)) {
       overviewPanel = candidate;
       break;
     }
@@ -187,24 +190,29 @@ function parseDetail(html: string, url: string): Listing {
   if (overviewPanel) {
     const overviewHtml = cleanPanelHtml($, overviewPanel);
     const overviewText = clean(overviewPanel.text());
-    if (overviewHtml && overviewText.length > 35) descriptionParts.push(overviewHtml);
+    if (overviewHtml && overviewText.length >= 180) descriptionParts.push(overviewHtml);
   }
 
-  // Fallback for DPG pages where the Overview tab is only a visual control
-  // and its content is rendered inline. Collect the descriptive blocks that
-  // appear after the listing heading and before the Features section. This
-  // deliberately avoids title, reference, size, finance, location and footer
-  // text, and works for prose plus div/br and list-based descriptions.
+  // Fallback: find the listing heading first, then collect the narrative
+  // blocks that follow it. Only look for the Features boundary AFTER the
+  // listing heading; DPG also has a Features tab before the heading.
   if (!descriptionParts.length) {
-    const ordered = main.find("h1,h2,h3,h4,h5,h6,p,li,blockquote,div,span").toArray();
-    const featureIndex = ordered.findIndex((node: any) =>
-      /^features$/i.test(clean($(node).text()))
-    );
-    const limit = featureIndex >= 0 ? featureIndex : ordered.length;
+    const ordered = main.find("h1,h2,h3,h4,h5,h6,p,li,blockquote,dt,dd,div,span").toArray();
     const titleIndex = ordered.findIndex((node: any) =>
       /^h1$/i.test(node.name || "") && clean($(node).text()).length > 3
     );
     const startIndex = titleIndex >= 0 ? titleIndex + 1 : 0;
+    let limit = ordered.length;
+    for (let i = startIndex; i < ordered.length; i++) {
+      const node: any = ordered[i];
+      const tag = String(node.name || "").toLowerCase();
+      const nodeText = clean($(node).text());
+      if (/^h[1-6]$/.test(tag) && /^(features|location|finance)$/i.test(nodeText)) {
+        limit = i;
+        break;
+      }
+    }
+
     const blocks: string[] = [];
     const seen = new Set<string>();
     for (let i = startIndex; i < limit; i++) {
@@ -212,24 +220,23 @@ function parseDetail(html: string, url: string): Listing {
       const tag = String(node.name || "").toLowerCase();
       const nodeText = clean($(node).text());
       if (!nodeText || seen.has(nodeText)) continue;
+      if (/^(overview|features|location|finance|contact agent|request info|print)$/i.test(nodeText)) continue;
       if (/^(web ref\.?|land size|floor size|monthly bond repayment|r[\d,.]+)$/i.test(nodeText)) continue;
-      if (/^(overview|features|location|finance|contact agent|request info)$/i.test(nodeText)) continue;
-      // Avoid wrapper duplicates; keep leaf prose blocks and individual list items.
-      const hasContentChild = $(node).find("p,li,blockquote,h1,h2,h3,h4,h5,h6").length > 0;
-      if (hasContentChild && tag !== "li") continue;
-      if (tag !== "li" && nodeText.length < 35) continue;
-      if (/^(denga mukwevho|show phone number|view my listings|print)$/i.test(nodeText)) continue;
-      const html = cleanPanelHtml($, node);
-      if (html) {
-        blocks.push(html);
+      if (/^(denga mukwevho|show phone number|view my listings)$/i.test(nodeText)) continue;
+      // Do not emit a wrapper and its nested paragraphs/list items twice.
+      const hasContentChild = $(node).find("p,li,blockquote,h1,h2,h3,h4,h5,h6,dt,dd").length > 0;
+      if (hasContentChild && tag !== "li" && tag !== "dt" && tag !== "dd") continue;
+      if (nodeText.length < 30) continue;
+      const htmlBlock = cleanPanelHtml($, node);
+      if (htmlBlock) {
+        blocks.push(htmlBlock);
         seen.add(nodeText);
       }
     }
     if (blocks.length) descriptionParts.push(blocks.join("\\n"));
   }
 
-  // Last resort: use the page's meta description only when no actual
-  // Overview content could be located; never substitute the listing title.
+  // Only use the meta description if no substantive marketing copy exists.
   const description = descriptionParts.length
     ? descriptionParts.join("\\n")
     : "<p>" + htmlEscape(meta($, ["og:description", "description"])) + "</p>";
