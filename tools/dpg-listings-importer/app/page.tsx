@@ -152,7 +152,7 @@ export default function Home() {
   }
 
   function downloadGalleryRepair() {
-    const script = \`<?php
+    const script = `<?php
 /**
  * Plugin Name: DPG MyHome Gallery Repair
  * Description: Downloads DPG property photos and connects them to MyHome property galleries.
