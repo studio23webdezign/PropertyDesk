@@ -133,6 +133,7 @@ function parseDetail(html: string, url: string): Listing {
     if (tag === "h1" && !started) {
       started = true;
       descriptionParts.push("<h1>" + htmlEscape(text.replace(/\s*\|\s*Dormehl Phalane Property Group\s*$/i, "")) + "</h1>");
+      descriptionParts.push("<h2>Overview</h2>");
       continue;
     }
     if (!started || finished) continue;
@@ -141,7 +142,7 @@ function parseDetail(html: string, url: string): Listing {
       descriptionParts.push("<h2>" + htmlEscape(text) + "</h2>");
       continue;
     }
-    if (/dormehl phalane property group|show phone number|view my listings|request info|contact agent|contact me|newsletter|property alerts|send|print|download brochure|share this listing|street map|street view|google map for|monthly bond repayment|total amount repayable|monthly repayment|calculators?:|transfer costs|bond affordability|please send me more information|can.t find what you.re looking for|r\s?0[,\.]00|this site is protected|recaptcha/i.test(text)) continue;
+    if (/dormehl phalane property group|show phone number|view my listings|request info|contact agent|contact me|newsletter|property alerts|send|print|download brochure|share this listing|street map|street view|google map for|monthly bond repayment|total amount repayable|monthly repayment|calculators?:|transfer costs|bond affordability|please send me more information|can.t find what you.re looking for|^r\s?[\d,]+(?:\.\d{2})?$|this site is protected|recaptcha/i.test(text)) continue;
     if (text.length < 2 || seenDescription.has(text)) continue;
     seenDescription.add(text);
     if (tag === "h2" || tag === "h3") descriptionParts.push("<h3>" + htmlEscape(text) + "</h3>");
