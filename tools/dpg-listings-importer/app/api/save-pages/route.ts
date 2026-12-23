@@ -139,7 +139,7 @@ export async function POST(req: NextRequest) {
     zip.file("README.txt", "DPG property page archive\n\nEach pages/<listing-id>.html file is the fetched property detail page. Images referenced by those pages are also saved under images/<listing-id>/. See manifest.json for source URLs and local file mappings.\n");
     const archive = await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE", compressionOptions: { level: 5 } });
     const filename = `dpg-property-pages-${start}-to-${end}.zip`;
-    return new NextResponse(archive, {
+    return new NextResponse(new Uint8Array(archive), {
       status: 200,
       headers: {
         "Content-Type": "application/zip",
