@@ -117,40 +117,83 @@ function parseDetail(html: string, url: string): Listing {
   const floorSize = pick([/Floor\s+size\s*([\d,.]+\s*(?:m²|m2|sqm))/i, /Building\s+size\s*([\d,.]+\s*(?:m²|m2|sqm))/i]);
   const erfSize = pick([/(?:Land|Erf)\s+size\s*([\d,.]+\s*(?:Ha|ha|m²|m2|sqm))/i]);
 
-  // Extract listing content from the full document body. DPG section tabs are
-  // not consistently nested in <main>, which caused the old selector to miss them.
-  const descriptionNodes = $("body").find("h1, h2, h3, p, li, dt, dd").toArray();
-  const descriptionParts: string[] = [];
-  const seenDescription = new Set<string>();
-  let started = false;
-  let finished = false;
-  for (const el of descriptionNodes) {
-    const node = $(el);
-    if (node.closest("nav, header, footer, form, aside, script, style").length) continue;
-    const text = clean(node.text());
-    if (!text) continue;
-    const tag = (el as any).tagName?.toLowerCase();
-    if (tag === "h1" && !started) {
-      started = true;
-      descriptionParts.push("<h1>" + htmlEscape(text.replace(/\s*\|\s*Dormehl Phalane Property Group\s*$/i, "")) + "</h1>");
-      descriptionParts.push("<h2>Overview</h2>");
-      continue;
-    }
-    if (!started || finished) continue;
-    if (/^finance$/i.test(text) || /^disclaimer$/i.test(text)) { finished = true; continue; }
-    if (/^(overview|features|location)$/i.test(text)) {
-      descriptionParts.push("<h2>" + htmlEscape(text) + "</h2>");
-      continue;
-    }
-    if (/dormehl phalane property group|show phone number|view my listings|request info|contact agent|contact me|newsletter|property alerts|send|print|download brochure|share this listing|street map|street view|google map for|monthly bond repayment|total amount repayable|monthly repayment|calculators?:|transfer costs|bond affordability|please send me more information|can.t find what you.re looking for|^r\s?[\d,]+(?:\.\d{2})?$|this site is protected|recaptcha/i.test(text)) continue;
-    if (text.length < 2 || seenDescription.has(text)) continue;
-    seenDescription.add(text);
-    if (tag === "h2" || tag === "h3") descriptionParts.push("<h3>" + htmlEscape(text) + "</h3>");
-    else if (tag === "li") descriptionParts.push("<ul><li>" + htmlEscape(text) + "</li></ul>");
-    else if (tag === "dt" || tag === "dd") descriptionParts.push("<p><strong>" + htmlEscape(text) + "</strong></p>");
-    else descriptionParts.push("<p>" + htmlEscape(text) + "</p>");
+  // Preserve the source page's semantic HTML from its tab panels. DPG renders
+  // Overview / Features / Location as separate panels; rebuilding paragraphs
+  // from body text loses nested formatting and misses content in div-based copy.
+  const allowedTags = new Set(["h1","h2","h3","h4","h5","h6","p","ul","ol","li","strong","b","em","i","u","br","div","span","blockquote"]);
+  const cleanPanelHtml = (root: ReturnType<typeof load>, panel: any): string => {
+    const copy = root("<div></div>");
+    const cleanNode = (source: any, target: any) => {
+      source.contents().each((_: number, child: any) => {
+        if (child.type === "text") {
+          target.append(root("<span></span>").text(child.data || "").html() || "");
+          return;
+        }
+        if (child.type !== "tag") return;
+        const tag = String(child.name || "").toLowerCase();
+        const node = root(child);
+        if (node.is("script,style,nav,header,footer,form,aside,button,iframe,svg")) return;
+        if (/^(agent|contact|finance-calculator|calculator|map|social|share)/i.test(node.attr("class") || "")) return;
+        if (allowedTags.has(tag)) {
+          const out = root("<" + tag + "></" + tag + ">");
+          cleanNode(node, out);
+          target.append(out);
+        } else {
+          // Keep the textual/semantic children of layout wrappers.
+          cleanNode(node, target);
+        }
+      });
+    };
+    cleanNode(root(panel), copy);
+    return copy.html() || "";
+  };
+
+  const tabTargets: Array<{ label: string; selectors: string[] }> = [];
+  for (const label of ["Overview", "Features", "Location"]) {
+    const link = $("a").filter((_, el) => clean($(el).text()).toLowerCase() === label.toLowerCase()).first();
+    const href = link.attr("href") || "";
+    const targetId = href.startsWith("#") ? href.slice(1) : "";
+    const selectors = [
+      ...(targetId ? ["#" + targetId] : []),
+      "#"+label.toLowerCase(),
+      "[data-tab='" + label.toLowerCase() + "']",
+      "[aria-labelledby*='" + label.toLowerCase() + "']"
+    ];
+    tabTargets.push({ label, selectors });
   }
-  const description = descriptionParts.length ? descriptionParts.join("\n") : "<p>" + htmlEscape(meta($, ["og:description", "description"])) + "</p>";
+
+  const descriptionParts: string[] = [];
+  const usedPanels = new Set<any>();
+  for (const item of tabTargets) {
+    let panel: any = null;
+    for (const selector of item.selectors) {
+      const candidate = $(selector).first();
+      if (candidate.length && !usedPanels.has(candidate.get(0))) {
+        panel = candidate;
+        break;
+      }
+    }
+    if (!panel) continue;
+    usedPanels.add(panel.get(0));
+    const html = cleanPanelHtml($, panel);
+    if (clean(html)) descriptionParts.push(html);
+  }
+
+  // Fallback for page variants without tab panels: use the actual Overview
+  // content container, not a flat list of body text nodes.
+  if (!descriptionParts.length) {
+    const overviewLink = $("a").filter((_, el) => clean($(el).text()).toLowerCase() === "overview").first();
+    const href = overviewLink.attr("href") || "";
+    const target = href.startsWith("#") ? $(href) : $("[class*='overview'], [id*='overview']").first();
+    if (target.length) {
+      const html = cleanPanelHtml($, target);
+      if (clean(html)) descriptionParts.push(html);
+    }
+  }
+
+  const description = descriptionParts.length
+    ? descriptionParts.join("\\n")
+    : "<p>" + htmlEscape(meta($, ["og:description", "description"])) + "</p>";
 
   const pathParts = new URL(url).pathname.split("/").filter(Boolean);
   const category = pathParts[1] || "";
