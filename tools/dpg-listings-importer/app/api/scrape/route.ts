@@ -263,7 +263,7 @@ function parseDetail(html: string, url: string): Listing {
   const status = /to-let|for-rent|rental/i.test(url) ? "For Rent" : "For Sale";
   const structured = extractDpgStructuredFields(html, url);
   return {
-    url, title, description, price: structured.price || price, address, city: structured.suburb || city,
+    url, title, description, price: structured.price || price, address, city,
     propertyType, status, bedrooms, bathrooms, garages,
     floorSize: structured.floorSize ? Number(structured.floorSize).toLocaleString("en-ZA") + " " + structured.floorSizeUnit : floorSize,
     erfSize: structured.landSize ? Number(structured.landSize).toLocaleString("en-ZA") + " " + structured.landSizeUnit : erfSize,
