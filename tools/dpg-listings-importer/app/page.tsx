@@ -13,8 +13,8 @@ type Listing = {
 };
 
 const AGENT_URL = "https://www.dpgprop.co.za/results/agricultural/for-sale/louis-trichardt/levubu/farm/515695/";
-const XML_PATH = "northernrealityestate.WordPress.2026-12-23 (7).xml";
-const XML_URL = "https://raw.githubusercontent.com/studio23webdezign/PropertyDesk/main/northernrealityestate.WordPress.2026-12-23%20(7).xml";
+const XML_TEMPLATE_URL = "https://raw.githubusercontent.com/studio23webdezign/PropertyDesk/main/northernrealityestate.WordPress.2026-12-23%20(10).xml";
+const XML_DOWNLOAD_NAME = "propertydesk-dpg-wordpress-import.xml";
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const cdata = (s: string) => "<![CDATA[" + s.replace(/]]>/g, "]]]]><![CDATA[>") + "]]>";
 const slug = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 180);
@@ -73,8 +73,6 @@ export default function Home() {
   const [agentUrl, setAgentUrl] = useState(AGENT_URL);
   const [startPage, setStartPage] = useState("1");
   const [endPage, setEndPage] = useState("13");
-  const [token, setToken] = useState("");
-  const [branch, setBranch] = useState("main");
   const [listings, setListings] = useState<Listing[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -130,42 +128,28 @@ export default function Home() {
     } finally { setSavingPages(false); }
   }
 
-  async function commitToGitHub() {
-    if (!token.trim()) { setError("Enter a GitHub token with Contents: Read and write permission."); return; }
-    setBusy(true); setError(""); setMessage("Loading the current WordPress XML...");
+  async function generateAndDownloadXml() {
+    if (!selectedListings.length) { setError("Select at least one property to export."); return; }
+    setBusy(true); setError(""); setMessage("Building a clean WordPress XML export...");
     try {
-      const raw = await fetch(XML_URL, { cache: "no-store" });
-      if (!raw.ok) throw new Error("Could not read the current XML from GitHub.");
-      const original = await raw.text();
-      const built = buildItems(selectedListings, original);
-      if (!built.added) throw new Error("No new listings selected. Check duplicates or selection.");
-      const check = new DOMParser().parseFromString(built.xml, "application/xml");
-      if (check.querySelector("parsererror")) throw new Error("Generated XML failed validation; no GitHub changes were made.");
-      setMessage(`Validated XML. Adding ${built.added} listings; skipping ${built.skipped} duplicates. Committing...`);
-      const get = await fetch(`https://api.github.com/repos/studio23webdezign/PropertyDesk/contents/${encodeURIComponent(XML_PATH)}?ref=${encodeURIComponent(branch)}`, { headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" } });
-      if (!get.ok) throw new Error("GitHub could not read the target file/branch. Check token permissions and branch name.");
-      const file = await get.json();
-      const put = await fetch(`https://api.github.com/repos/studio23webdezign/PropertyDesk/contents/${encodeURIComponent(XML_PATH)}`, {
-        method: "PUT", headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" },
-        body: JSON.stringify({ message: `Import ${built.added} DPG agent listings into MyHome XML`, content: btoa(unescape(encodeURIComponent(built.xml))), sha: file.sha, branch }),
-      });
-      const result = await put.json();
-      if (!put.ok) throw new Error(result.message || "GitHub commit failed.");
+      const response = await fetch(XML_TEMPLATE_URL, { cache: "no-store" });
+      if (!response.ok) throw new Error("Could not load the clean WordPress XML template.");
+      const template = await response.text();
+      const cleanTemplate = template.replace(/<item(?:\\s[^>]*)?>[\\s\\S]*?<\\/item>/g, "");
+      const built = buildItems(selectedListings, cleanTemplate);
+      if (!built.added) throw new Error("No properties were added to the export.");
+      const parsed = new DOMParser().parseFromString(built.xml, "application/xml");
+      if (parsed.querySelector("parsererror")) throw new Error("Generated XML failed validation; no file was downloaded.");
       setGeneratedXml(built.xml);
-      setMessage(`GitHub XML updated successfully: ${built.added} listing(s) added and ${selectedListings.reduce((n, x) => n + x.images.length, 0)} image attachment reference(s) included. This has NOT imported anything into WordPress. Download the XML below, then import it in WordPress → Tools → Import → WordPress. Commit: ${result.commit?.sha?.slice(0, 12)}`);
-    } catch (e) { setError(e instanceof Error ? e.message : "GitHub import failed"); }
+      setMessage(`WordPress XML generated and validated: ${built.added} listing(s), ${selectedListings.reduce((n, x) => n + x.images.length, 0)} image attachment(s). Download started. This does not import listings into WordPress.`);
+      const blob = new Blob([built.xml], { type: "application/xml;charset=utf-8" });
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl; anchor.download = XML_DOWNLOAD_NAME; anchor.click();
+      URL.revokeObjectURL(objectUrl);
+    } catch (e) { setError(e instanceof Error ? e.message : "XML generation failed."); setMessage(""); }
     finally { setBusy(false); }
   }
-
-  function downloadGeneratedXml() {
-    if (!generatedXml) return;
-    const blob = new Blob([generatedXml], { type: "application/xml;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = XML_PATH; a.click();
-    URL.revokeObjectURL(url);
-  }
-
   function downloadPreview() {
     const a = document.createElement("a");
     const blob = new Blob([JSON.stringify(selectedListings, null, 2)], { type: "application/json" });
@@ -190,13 +174,11 @@ export default function Home() {
 <p>{[x.suburb, x.province].filter(Boolean).join(", ")}{x.agentName ? " · Agent: " + x.agentName : ""}{x.features?.length ? " · " + x.features.join(", ") : ""}</p><a href={x.url} target="_blank" rel="noreferrer">Open source listing ↗</a></div></article>)}</div>
     </section>}
     <section className="panel">
-      <div className="sectionHead"><div><span className="step">03</span><h2>Build WordPress XML & save to GitHub</h2></div><span className="muted">studio23webdezign / PropertyDesk</span></div>
-      <label>Target branch<input value={branch} onChange={e=>setBranch(e.target.value)} /></label>
-      <label>GitHub personal access token<input type="password" autoComplete="off" value={token} onChange={e=>setToken(e.target.value)} placeholder="github_pat_..." /></label>
-      <div className="hint">Token is held only in this browser tab and sent directly to GitHub. Use a fine-grained token restricted to PropertyDesk with Contents: Read and write. Never paste a token into a shared computer.</div>
-      <button className="primary" disabled={busy || selectedListings.length===0} onClick={commitToGitHub}>Validate XML & save to GitHub <span>→</span></button>
-      <div className="hint">Important: this step only creates and saves a WordPress XML export in GitHub. It does not publish listings to WordPress. Download the generated XML after saving, import it through WordPress → Tools → Import → WordPress. WordPress stores image files as Media Library attachments, but the XML sets their parent to 0 so they are not attached as property documents. The MyHome gallery references are stored in myhome_344.</div>
+      <div className="sectionHead"><div><span className="step">03</span><h2>Generate & download WordPress XML</h2></div><span className="muted">studio23webdezign / PropertyDesk</span></div>
+      <p className="hint">The app starts from a clean WordPress export template, adds only the properties selected above, validates the XML, and downloads the file to your device. Existing XML files in GitHub are left untouched.</p>
+      <button className="primary" disabled={busy || selectedListings.length===0} onClick={generateAndDownloadXml}>{busy ? "Generating XML..." : "Generate & download WordPress XML"} <span>↓</span></button>
+      <div className="hint">After downloading, import the file in WordPress → Tools → Import → WordPress. This download does not publish listings automatically. Images are included as Media Library attachment references and MyHome gallery IDs are generated in the export.</div>
     </section>
-    <footer><span>PropertyDesk · DPG importer</span><span>Existing XML entries are preserved · duplicate source URLs are skipped</span></footer>
+    <footer><span>PropertyDesk · DPG importer</span><span>Fresh XML export · selected listings only</span></footer>
   </main>;
 }
