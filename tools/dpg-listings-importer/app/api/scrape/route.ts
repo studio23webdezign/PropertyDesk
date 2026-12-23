@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { load } from "cheerio";
+import { load } from "cheerio";\nimport { extractDpgStructuredFields } from "./dpg-structured";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -256,7 +256,19 @@ function parseDetail(html: string, url: string): Listing {
     : /vacant-land/i.test(category) ? "Vacant Land"
     : title.match(/(House|Apartment|Townhouse|Vacant Land|Commercial|Industrial|Duplex|Flat|Farm)/i)?.[1] || "";
   const status = /to-let|for-rent|rental/i.test(url) ? "For Rent" : "For Sale";
-  return { url, title, description, price, address, city, propertyType, status, bedrooms, bathrooms, garages, floorSize, erfSize, images: extractImages($, url, html), reference };
+  const structured = extractDpgStructuredFields(html, url);
+  return {
+    url, title, description, price: structured.price || price, address, city: structured.suburb || city,
+    propertyType, status, bedrooms, bathrooms, garages,
+    floorSize: structured.floorSize ? Number(structured.floorSize).toLocaleString("en-ZA") + " " + structured.floorSizeUnit : floorSize,
+    erfSize: structured.landSize ? Number(structured.landSize).toLocaleString("en-ZA") + " " + structured.landSizeUnit : erfSize,
+    images: extractImages($, url, html), reference: reference || structured.listingId,
+    suburb: structured.suburb, province: structured.province, country: structured.country,
+    currency: structured.currency, latitude: structured.latitude, longitude: structured.longitude,
+    agentName: structured.agentName, agentPhone: structured.agentPhone, agentUrl: structured.agentUrl,
+    listingId: structured.listingId, branchId: structured.branchId, features: structured.features,
+    datePosted: structured.datePosted, dateModified: structured.dateModified
+  };
 }
 
 async function fetchListing(url: string, referer?: string): Promise<Listing> {
