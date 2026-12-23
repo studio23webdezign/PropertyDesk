@@ -37,38 +37,50 @@ function isPropertyUrl(raw: string, base: string) {
     return HOSTS.has(u.hostname) && /^\/results\/(?!agent\/)[^?#]+\/\d+\/?$/i.test(u.pathname);
   } catch { return false; }
 }
-function extractImages($: ReturnType<typeof load>, url: string) {
-  const found = new Set<string>();
+function extractImages($: ReturnType<typeof load>, url: string, html: string) {
+  // DPG's gallery is partly hydrated by JavaScript. Keep one best URL per
+  // underlying media asset, rather than treating thumbnail transforms as photos.
+  const found = new Map<string, { url: string; score: number }>();
   const add = (raw?: string) => {
     if (!raw) return;
-    const full = absolute(raw, url);
+    const decoded = raw.replace(/\\\//g, "/").replace(/&amp;/g, "&").replace(/&#x2F;/gi, "/").trim();
+    const full = absolute(decoded, url);
     if (!full || !/d21tw07c6rnmp0\.cloudfront\.net\/media\/uploads\//i.test(full)) return;
-    // Reject stale DPG media URLs with an undefined/null category folder.
     if (/\/(?:undefined|null)\//i.test(full)) return;
     if (/theme-settings|logo|icon|avatar|placeholder|agent|map|office/i.test(full)) return;
     if (!/\.(?:jpe?g|png|webp|avif)(?:[?#]|$)/i.test(full)) return;
-    found.add(full);
+
+    // Different DPG URLs often point to the same photo with different
+    // _t_w_... thumbnail sizes and formats. Collapse those variants.
+    const assetKey = full
+      .replace(/_t_[^./?]+(?=\.(?:jpe?g|png|webp|avif))/i, "")
+      .replace(/\.(?:jpe?g|png|webp|avif)(?:[?#].*)?$/i, "");
+    const dimensions = full.match(/_w_(\d+)_h_(\d+)/i);
+    const score = dimensions ? Number(dimensions[1]) * Number(dimensions[2]) : 0;
+    const current = found.get(assetKey);
+    if (!current || score > current.score) found.set(assetKey, { url: full, score });
   };
-  // Include the lead property image when DPG lazy-loads the gallery.
+
   add(meta($, ["og:image", "twitter:image"]));
-  // Full-size gallery links are preferred. Do not collect site-wide navigation images.
-  $("a[href]").each((_, el) => {
-    const href = $(el).attr("href") || "";
-    if (/d21tw07c6rnmp0\.cloudfront\.net\/media\/uploads\//i.test(href)) add(href);
+
+  // Full-size gallery links and common lazy-load / responsive image attributes.
+  $("a[href], img, source").each((_, el) => {
+    const node = $(el);
+    for (const attr of ["href", "data-src", "data-lazy-src", "data-original", "data-image", "data-large-image", "src"]) {
+      add(node.attr(attr));
+    }
+    for (const attr of ["srcset", "data-srcset"]) {
+      const candidates = (node.attr(attr) || "").split(",").map(x => x.trim().split(/\s+/)[0]).filter(Boolean);
+      for (const candidate of candidates) add(candidate);
+    }
   });
-  // Only inspect images in the property gallery / main listing content.
-  const scopes = ["main", "[id*=gallery]", "[class*=gallery]", "[class*=property]"];
-  for (const scope of scopes) {
-    $(scope).find("img").each((_, el) => {
-      const node = $(el);
-      for (const attr of ["data-src", "data-lazy-src", "data-original", "src"]) add(node.attr(attr));
-      for (const attr of ["srcset", "data-srcset"]) {
-        const candidates = (node.attr(attr) || "").split(",").map(x => x.trim().split(/\s+/)[0]).filter(Boolean);
-        add(candidates.pop());
-      }
-    });
-  }
-  return [...found].slice(0, 30);
+
+  // Gallery images are also embedded in the page's hydration/JSON payload,
+  // which Cheerio does not expose as DOM image elements.
+  const rawUrls = html.match(/https?:\\?\/\\?\/d21tw07c6rnmp0\.cloudfront\.net\\?\/media\\?\/uploads\\?\/[^"'\\\s<>]+/gi) || [];
+  for (const raw of rawUrls) add(raw.replace(/[),;]+$/, ""));
+
+  return [...found.values()].map(item => item.url).slice(0, 40);
 }
 function parseDetail(html: string, url: string): Listing {
   const $ = load(html);
@@ -118,7 +130,7 @@ function parseDetail(html: string, url: string): Listing {
     : /vacant-land/i.test(category) ? "Vacant Land"
     : title.match(/(House|Apartment|Townhouse|Vacant Land|Commercial|Industrial|Duplex|Flat|Farm)/i)?.[1] || "";
   const status = /to-let|for-rent|rental/i.test(url) ? "For Rent" : "For Sale";
-  return { url, title, description, price, address, city, propertyType, status, bedrooms, bathrooms, garages, floorSize, erfSize, images: extractImages($, url), reference };
+  return { url, title, description, price, address, city, propertyType, status, bedrooms, bathrooms, garages, floorSize, erfSize, images: extractImages($, url, html), reference };
 }
 
 async function fetchListing(url: string, referer?: string): Promise<Listing> {
