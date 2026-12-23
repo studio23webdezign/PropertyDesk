@@ -36,11 +36,13 @@ function buildItems(listings: Listing[], xml: string) {
       listing.propertyType ? `<category domain="myhome_14" nicename="${slug(listing.propertyType)}">${cdata(listing.propertyType)}</category>` : "",
       `<category domain="myhome_5495" nicename="${slug(listing.status)}">${cdata(listing.status)}</category>`,
     ].join("");
+    const mapAddress = listing.address || [listing.city, listing.province, listing.country].filter(Boolean).join(", ");
     const metas = [
       metaXml("_edit_last", "1"), metaXml("myhome_5463", listing.bedrooms), metaXml("myhome_5462", listing.bathrooms),
       metaXml("myhome_340", listing.erfSize || listing.floorSize), metaXml("myhome_130_myhome_13", listing.status === "For Sale" ? listing.price.replace(/[^0-9.]/g, "") : ""),
       metaXml("myhome_5974_myhome_13", listing.status === "For Rent" ? listing.price.replace(/[^0-9.]/g, "") : ""),
-      metaXml("myhome_153_address", listing.address), metaXml("myhome_145", phpArray(imageIds)),
+      metaXml("myhome_153_address", mapAddress), metaXml("myhome_145", phpArray(imageIds)),
+      metaXml("dpg_image_urls", JSON.stringify(listing.images)),
       ...(imageIds.length ? [metaXml("_thumbnail_id", String(imageIds[0]))] : []),
       metaXml("dpg_source_url", listing.url), metaXml("dpg_reference", listing.reference),
       metaXml("dpg_garages", listing.garages), metaXml("dpg_erf_size", listing.erfSize),
@@ -150,41 +152,150 @@ export default function Home() {
   }
 
   function downloadGalleryRepair() {
-    const script = `<?php
+    const script = \`<?php
 /**
  * Plugin Name: DPG MyHome Gallery Repair
- * Description: Rebuilds MyHome property galleries from imported DPG image attachments.
- * Version: 1.0.0
+ * Description: Downloads DPG property photos and connects them to MyHome property galleries.
+ * Version: 2.0.0
  */
 if (!defined('ABSPATH')) { exit; }
+
+add_filter('upload_mimes', function ($mimes) {
+    $mimes['avif'] = 'image/avif';
+    $mimes['webp'] = 'image/webp';
+    return $mimes;
+});
+
 add_action('admin_menu', function () {
     add_management_page('DPG Gallery Repair', 'DPG Gallery Repair', 'manage_options', 'dpg-gallery-repair', 'dpg_gallery_repair_page');
 });
+
 function dpg_gallery_repair_page() {
     if (!current_user_can('manage_options')) { wp_die('You do not have permission to run this tool.'); }
     $result = null;
     if (isset($_POST['dpg_repair_run'])) {
         check_admin_referer('dpg_gallery_repair_run');
-        $listings = get_posts(['post_type'=>'myhome_listing','post_status'=>'any','numberposts'=>-1,'meta_key'=>'dpg_source_url','fields'=>'ids']);
-        $updated = 0; $without_images = 0;
+        require_once ABSPATH . 'wp-admin/includes/media.php';
+        require_once ABSPATH . 'wp-admin/includes/file.php';
+        require_once ABSPATH . 'wp-admin/includes/image.php';
+
+        $listings = get_posts([
+            'post_type' => 'myhome_listing',
+            'post_status' => 'any',
+            'numberposts' => -1,
+            'meta_key' => 'dpg_source_url',
+            'fields' => 'ids'
+        ]);
+        $updated = 0;
+        $downloaded = 0;
+        $failed = 0;
+        $without_urls = 0;
+
         foreach ($listings as $listing_id) {
-            $attachments = get_posts(['post_type'=>'attachment','post_status'=>'inherit','post_parent'=>$listing_id,'numberposts'=>-1,'orderby'=>'menu_order ID','order'=>'ASC','fields'=>'ids']);
-            $attachments = array_values(array_filter($attachments, function ($id) { return wp_attachment_is_image($id); }));
-            if (!$attachments) { $without_images++; continue; }
-            update_post_meta($listing_id, 'myhome_145', array_map('strval', $attachments));
-            set_post_thumbnail($listing_id, $attachments[0]);
-            $updated++;
+            $urls = get_post_meta($listing_id, 'dpg_image_urls', true);
+            if (is_string($urls)) {
+                $decoded = json_decode($urls, true);
+                $urls = is_array($decoded) ? $decoded : [];
+            }
+            if (!is_array($urls) || !$urls) {
+                $without_urls++;
+                continue;
+            }
+
+            $existing = get_posts([
+                'post_type' => 'attachment',
+                'post_status' => 'inherit',
+                'post_parent' => $listing_id,
+                'numberposts' => -1,
+                'fields' => 'ids'
+            ]);
+            $gallery_ids = [];
+
+            foreach ($urls as $url) {
+                $url = esc_url_raw($url);
+                $host = strtolower((string) wp_parse_url($url, PHP_URL_HOST));
+                if (!$url || $host !== 'd21tw07c6rnmp0.cloudfront.net') {
+                    $failed++;
+                    continue;
+                }
+
+                $attachment_id = 0;
+                foreach ($existing as $candidate_id) {
+                    $source_url = get_post_meta($candidate_id, '_dpg_source_image_url', true);
+                    if (!$source_url && get_post_field('guid', $candidate_id) === $url) {
+                        $source_url = $url;
+                    }
+                    $file = get_attached_file($candidate_id);
+                    if ($source_url === $url && $file && file_exists($file)) {
+                        $attachment_id = (int) $candidate_id;
+                        break;
+                    }
+                }
+
+                if (!$attachment_id) {
+                    $tmp = download_url($url, 30);
+                    if (is_wp_error($tmp)) {
+                        $failed++;
+                        continue;
+                    }
+
+                    $path = (string) wp_parse_url($url, PHP_URL_PATH);
+                    $filename = sanitize_file_name(wp_basename($path));
+                    if (!$filename) {
+                        $filename = 'dpg-property-' . $listing_id . '-' . (count($gallery_ids) + 1) . '.avif';
+                    }
+                    $file_array = ['name' => $filename, 'tmp_name' => $tmp];
+                    $attachment_id = media_handle_sideload($file_array, $listing_id);
+
+                    if (is_wp_error($attachment_id)) {
+                        @unlink($tmp);
+                        $failed++;
+                        continue;
+                    }
+                    update_post_meta($attachment_id, '_dpg_source_image_url', $url);
+                    $existing[] = (int) $attachment_id;
+                    $downloaded++;
+                }
+
+                $gallery_ids[] = (int) $attachment_id;
+            }
+
+            $gallery_ids = array_values(array_unique(array_filter($gallery_ids)));
+            if ($gallery_ids) {
+                update_post_meta($listing_id, 'myhome_145', array_map('strval', $gallery_ids));
+                set_post_thumbnail($listing_id, $gallery_ids[0]);
+                $updated++;
+            }
         }
-        $result = ['total'=>count($listings),'updated'=>$updated,'without_images'=>$without_images];
+
+        $result = [
+            'total' => count($listings),
+            'updated' => $updated,
+            'downloaded' => $downloaded,
+            'failed' => $failed,
+            'without_urls' => $without_urls
+        ];
     }
     ?>
-    <div class="wrap"><h1>DPG MyHome Gallery Repair</h1>
-    <p>Reconnects imported DPG image attachments to MyHome galleries using their WordPress parent listing. Updates <code>myhome_145</code> and the featured image. It does not download, delete, or modify image files.</p>
-    <?php if ($result) : ?><div class="notice notice-success"><p><strong>Repair completed.</strong> Listings found: <?php echo esc_html($result['total']); ?>. Galleries updated: <?php echo esc_html($result['updated']); ?>. Listings without attached images: <?php echo esc_html($result['without_images']); ?>.</p></div><?php endif; ?>
-    <form method="post"><?php wp_nonce_field('dpg_gallery_repair_run'); ?><p><button type="submit" name="dpg_repair_run" value="1" class="button button-primary" onclick="return confirm('Rebuild MyHome galleries for all DPG-imported listings?');">Repair DPG galleries</button></p></form></div>
+    <div class="wrap">
+      <h1>DPG MyHome Gallery Repair</h1>
+      <p>Downloads the DPG image URLs saved in each imported listing, creates WordPress media attachments, and reconnects the MyHome gallery and featured image. AVIF and WebP uploads are allowed. Only images hosted on the DPG CloudFront media host are downloaded.</p>
+      <?php if ($result) : ?>
+        <div class="notice notice-success"><p><strong>Gallery repair finished.</strong>
+        Listings found: <?php echo esc_html($result['total']); ?>.
+        Galleries updated: <?php echo esc_html($result['updated']); ?>.
+        Images downloaded: <?php echo esc_html($result['downloaded']); ?>.
+        Failed image downloads/imports: <?php echo esc_html($result['failed']); ?>.
+        Listings without saved image URLs: <?php echo esc_html($result['without_urls']); ?>.</p></div>
+      <?php endif; ?>
+      <form method="post">
+        <?php wp_nonce_field('dpg_gallery_repair_run'); ?>
+        <p><button type="submit" name="dpg_repair_run" value="1" class="button button-primary" onclick="return confirm('Download and rebuild galleries for all DPG-imported listings? This may use significant hosting storage.');">Download images & repair galleries</button></p>
+      </form>
+    </div>
     <?php
 }
-`;
+\`;
     const blob = new Blob([script], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -221,7 +332,7 @@ function dpg_gallery_repair_page() {
       <label>GitHub personal access token<input type="password" autoComplete="off" value={token} onChange={e=>setToken(e.target.value)} placeholder="github_pat_..." /></label>
       <div className="hint">Token is held only in this browser tab and sent directly to GitHub. Use a fine-grained token restricted to PropertyDesk with Contents: Read and write. Never paste a token into a shared computer.</div>
       <button className="primary" disabled={busy || selectedListings.length===0} onClick={commitToGitHub}>Validate XML & commit to GitHub <span>→</span></button>
-      <div className="hint">After importing the XML into WordPress, install the one-time gallery repair tool below. It reconnects each listing to its imported images using WordPress attachment-parent relationships.</div>
+      <div className="hint">After importing the XML into WordPress, install the gallery repair plugin below and run Tools → DPG Gallery Repair. It downloads the saved DPG image URLs into your WordPress Media Library, then connects them to each MyHome gallery and featured image.</div>
       <button className="subtle" type="button" onClick={downloadGalleryRepair}>Download MyHome gallery repair plugin (.php)</button>
     </section>
     <footer><span>PropertyDesk · DPG importer</span><span>Existing XML entries are preserved · duplicate source URLs are skipped</span></footer>
