@@ -43,10 +43,14 @@ function extractImages($: ReturnType<typeof load>, url: string) {
     if (!raw) return;
     const full = absolute(raw, url);
     if (!full || !/d21tw07c6rnmp0\.cloudfront\.net\/media\/uploads\//i.test(full)) return;
+    // Reject stale DPG media URLs with an undefined/null category folder.
+    if (/\/(?:undefined|null)\//i.test(full)) return;
     if (/theme-settings|logo|icon|avatar|placeholder|agent|map|office/i.test(full)) return;
     if (!/\.(?:jpe?g|png|webp|avif)(?:[?#]|$)/i.test(full)) return;
     found.add(full);
   };
+  // Include the lead property image when DPG lazy-loads the gallery.
+  add(meta($, ["og:image", "twitter:image"]));
   // Full-size gallery links are preferred. Do not collect site-wide navigation images.
   $("a[href]").each((_, el) => {
     const href = $(el).attr("href") || "";
@@ -81,8 +85,13 @@ function parseDetail(html: string, url: string): Listing {
   const price = pick([/(R\s?[\d,]+(?:\.\d{2})?(?:\s?(?:pm|per month|p\/m))?)/i]);
   const reference = pick([/Web\s+Ref\.?\s*([A-Z0-9-]+)/i, /Reference\s*(?:No\.?|Number)?\s*[:#-]?\s*([A-Z0-9-]+)/i]);
   const address = firstText($, ["[itemprop=streetAddress]", ".property-address", ".listing-address"]);
-  const location = firstText($, ["main h2", "h2"]).split(/Features|Finance/i)[0].trim();
-  const city = location || address.split(",").slice(-1)[0]?.trim() || "";
+  const locationHeading = firstText($, ["main h2", "h2"]).split(/Features|Finance/i)[0].trim();
+  // DPG's route encodes city and suburb when no street-address field is published.
+  const routeParts = new URL(url).pathname.split("/").filter(Boolean);
+  const placeParts = routeParts.length >= 6 ? routeParts.slice(-4, -2) : [];
+  const humanize = (part: string) => part.split("-").filter(Boolean).map(word => word[0].toUpperCase() + word.slice(1)).join(" ");
+  const routeLocation = placeParts.length === 2 ? `${humanize(placeParts[1])}, ${humanize(placeParts[0])}` : "";
+  const city = locationHeading || routeLocation || address.split(",").slice(-1)[0]?.trim() || "";
 
   // Prefer the labelled summary/features values; narrative text may mention different room counts.
   const bedrooms = pick([/(\d+)\s*Bedrooms?\b/i, /(\d+)\s*Beds?\b/i]);
