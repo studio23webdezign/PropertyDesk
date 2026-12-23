@@ -32,7 +32,7 @@ function buildItems(listings: Listing[], xml: string) {
     if (existingLinks.has(listing.url) || seen.has(listing.url)) { skipped++; continue; }
     seen.add(listing.url);
     const postId = nextId++;
-    const uniqueImages = [...new Map(listing.images.map(image => [image.split("?")[0], image])).values()].slice(0, 3);
+    const uniqueImages = [...new Map(listing.images.map(image => [image.split("?")[0], image])).values()];
     const imageIds = uniqueImages.map(() => nextId++);
     const categories = [
       listing.propertyType ? `<category domain="myhome_14" nicename="${slug(listing.propertyType)}">${cdata(listing.propertyType)}</category>` : "",
