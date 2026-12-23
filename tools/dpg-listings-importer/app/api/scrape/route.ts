@@ -153,100 +153,83 @@ function parseDetail(html: string, url: string): Listing {
     return copy.html() || "";
   };
 
-  const tabTargets: Array<{ label: string; selectors: string[] }> = [];
-  for (const label of ["Overview", "Features", "Location"]) {
-    const link = $("a").filter((_, el) => clean($(el).text()).toLowerCase() === label.toLowerCase()).first();
-    const href = link.attr("href") || "";
-    const targetId = href.startsWith("#") ? href.slice(1) : "";
-    const selectors = [
-      ...(targetId ? ["#" + targetId] : []),
-      "#"+label.toLowerCase(),
-      "[data-tab='" + label.toLowerCase() + "']",
-      "[aria-labelledby*='" + label.toLowerCase() + "']"
-    ];
-    tabTargets.push({ label, selectors });
+  // DPG pages expose the real marketing copy in the Overview panel, but
+  // the panel markup varies between property categories and page generations.
+  // Resolve the panel using every common tab-target attribute first.
+  const overviewLink = $("a,[role='tab'],button").filter((_, el) =>
+    clean($(el).text()).toLowerCase() === "overview"
+  ).first();
+  const targetValues = [
+    overviewLink.attr("href"),
+    overviewLink.attr("data-bs-target"),
+    overviewLink.attr("data-target"),
+    overviewLink.attr("aria-controls") ? "#" + overviewLink.attr("aria-controls") : ""
+  ].filter((value): value is string => !!value);
+  const overviewSelectors = [
+    ...targetValues,
+    "#overview",
+    "[id*='overview' i]",
+    "[class*='overview' i]",
+    "[data-tab='overview']",
+    "[data-bs-target*='overview']"
+  ];
+  let overviewPanel: any = null;
+  for (const selector of overviewSelectors) {
+    let candidate: any;
+    try { candidate = $(selector).first(); } catch { continue; }
+    if (candidate?.length && candidate.text().trim().length > 35) {
+      overviewPanel = candidate;
+      break;
+    }
   }
 
   const descriptionParts: string[] = [];
-  const usedPanels = new Set<any>();
-  for (const item of tabTargets) {
-    let panel: any = null;
-    for (const selector of item.selectors) {
-      let candidate: any;
-      try { candidate = $(selector).first(); } catch { continue; }
-      if (candidate?.length && !usedPanels.has(candidate.get(0))) {
-        panel = candidate;
-        break;
+  if (overviewPanel) {
+    const overviewHtml = cleanPanelHtml($, overviewPanel);
+    const overviewText = clean(overviewPanel.text());
+    if (overviewHtml && overviewText.length > 35) descriptionParts.push(overviewHtml);
+  }
+
+  // Fallback for DPG pages where the Overview tab is only a visual control
+  // and its content is rendered inline. Collect the descriptive blocks that
+  // appear after the listing heading and before the Features section. This
+  // deliberately avoids title, reference, size, finance, location and footer
+  // text, and works for prose plus div/br and list-based descriptions.
+  if (!descriptionParts.length) {
+    const ordered = main.find("h1,h2,h3,h4,h5,h6,p,li,blockquote,div,span").toArray();
+    const featureIndex = ordered.findIndex((node: any) =>
+      /^features$/i.test(clean($(node).text()))
+    );
+    const limit = featureIndex >= 0 ? featureIndex : ordered.length;
+    const titleIndex = ordered.findIndex((node: any) =>
+      /^h1$/i.test(node.name || "") && clean($(node).text()).length > 3
+    );
+    const startIndex = titleIndex >= 0 ? titleIndex + 1 : 0;
+    const blocks: string[] = [];
+    const seen = new Set<string>();
+    for (let i = startIndex; i < limit; i++) {
+      const node: any = ordered[i];
+      const tag = String(node.name || "").toLowerCase();
+      const nodeText = clean($(node).text());
+      if (!nodeText || seen.has(nodeText)) continue;
+      if (/^(web ref\.?|land size|floor size|monthly bond repayment|r[\d,.]+)$/i.test(nodeText)) continue;
+      if (/^(overview|features|location|finance|contact agent|request info)$/i.test(nodeText)) continue;
+      // Avoid wrapper duplicates; keep leaf prose blocks and individual list items.
+      const hasContentChild = $(node).find("p,li,blockquote,h1,h2,h3,h4,h5,h6").length > 0;
+      if (hasContentChild && tag !== "li") continue;
+      if (tag !== "li" && nodeText.length < 35) continue;
+      if (/^(denga mukwevho|show phone number|view my listings|print)$/i.test(nodeText)) continue;
+      const html = cleanPanelHtml($, node);
+      if (html) {
+        blocks.push(html);
+        seen.add(nodeText);
       }
     }
-    if (!panel) continue;
-    usedPanels.add(panel.get(0));
-    const html = cleanPanelHtml($, panel);
-    if (clean(html)) descriptionParts.push(html);
+    if (blocks.length) descriptionParts.push(blocks.join("\\n"));
   }
 
-  // DPG's narrative copy is not consistently marked up as p/li elements.
-  // First locate the actual introductory sentence anywhere in the DOM, then
-  // climb to the smallest containing element that also includes the later
-  // farm-portion paragraph. This captures div/span-based copy that the
-  // previous semantic-block-only fallback silently missed.
-  const introPhrase = "Great Blank Canvas waiting for a visionary";
-  const portionPhrase = "The farm is divided into 2 portions";
-  const introNodes = main.find("*").filter((_, el) => {
-    const text = clean($(el).text());
-    return text.includes(introPhrase) && text.includes(portionPhrase);
-  }).toArray();
-
-  let narrativeRoot: any = null;
-  if (introNodes.length) {
-    narrativeRoot = introNodes
-      .filter((node: any) => clean($(node).text()).length >= 500)
-      .sort((a: any, b: any) => clean($(a).text()).length - clean($(b).text()).length)[0] || null;
-  }
-
-  if (narrativeRoot) {
-    const narrativeHtml = cleanPanelHtml($, narrativeRoot);
-    if (narrativeHtml && narrativeHtml.replace(/<[^>]*>/g, " ").includes(introPhrase)) {
-      descriptionParts.length = 0;
-      descriptionParts.push(narrativeHtml);
-    }
-  }
-
-  // Secondary fallback for pages where the overview is represented by
-  // semantic headings/paragraphs/lists rather than one narrative container.
-  const currentDescriptionText = descriptionParts.join(" ").replace(/<[^>]*>/g, " ");
-  if (!currentDescriptionText.includes(introPhrase)) {
-    const blocks = main.find("h1,h2,h3,h4,h5,h6,p,li,dt,dd,div,span").toArray();
-    const introIndex = blocks.findIndex((node: any) => clean($(node).text()).includes(introPhrase));
-    if (introIndex >= 0) {
-      let startIndex = introIndex;
-      for (let i = introIndex - 1; i >= 0; i--) {
-        const node = blocks[i];
-        if (/^h[1-6]$/i.test(node.name || "")) {
-          startIndex = i;
-          break;
-        }
-      }
-      const semantic: string[] = [];
-      const seenText = new Set<string>();
-      for (let i = startIndex; i < blocks.length; i++) {
-        const node: any = blocks[i];
-        const tag = String(node.name || "").toLowerCase();
-        const text = clean($(node).text());
-        if (!text || seenText.has(text)) continue;
-        if (i > introIndex && /^h[1-6]$/i.test(tag) && (/^(Location|Finance)$/i.test(text) || (city && text.toLowerCase() === city.toLowerCase()))) break;
-        // Avoid adding wrapper text and its nested children more than once.
-        if (["div", "span"].includes(tag) && blocks.some((child: any, j: number) => j > i && j < i + 12 && child.parent === node)) continue;
-        seenText.add(text);
-        const html = cleanPanelHtml($, node);
-        if (html) semantic.push(html);
-      }
-      if (semantic.length) {
-        descriptionParts.length = 0;
-        descriptionParts.push(semantic.join("\\n"));
-      }
-    }
-  }
+  // Last resort: use the page's meta description only when no actual
+  // Overview content could be located; never substitute the listing title.
   const description = descriptionParts.length
     ? descriptionParts.join("\\n")
     : "<p>" + htmlEscape(meta($, ["og:description", "description"])) + "</p>";
