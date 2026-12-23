@@ -32,3 +32,10 @@ The server route requests the paginated agent pages, discovers property detail U
 - Maps bedrooms, bathrooms, floor/erf size, price, listing status, property type, address, and source URL where detected.
 - Validates the generated XML before sending a GitHub commit.
 - Uses the existing MyHome meta keys found in the current export. Verify importer behavior and taxonomy slugs on a staging WordPress site before production import.
+
+
+## Save individual property pages
+
+The workspace includes a **Download all property pages as ZIP** action. It scans the selected paginated agent result pages, follows matching individual DPG property URLs, saves each fetched detail page as `pages/<listing-id>.html`, downloads referenced image files into `images/<listing-id>/`, and writes a `manifest.json` with source URLs and saved-file mappings.
+
+This is a server-side fetch workflow, not a full interactive Chromium session. If DPG requires JavaScript execution, bot checks, or a logged-in browser session, the app reports that it could not discover pages rather than claiming a successful archive. The endpoint limits each request to 13 results pages and up to 80 discovered property pages to stay within serverless execution limits.
