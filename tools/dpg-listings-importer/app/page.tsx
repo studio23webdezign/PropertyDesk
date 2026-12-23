@@ -160,7 +160,7 @@ export default function Home() {
 /**
  * Plugin Name: DPG MyHome Gallery Repair
  * Description: Downloads DPG property photos and connects them to MyHome property galleries.
- * Version: 2.1.0
+ * Version: 2.2.0
  */
 if (!defined('ABSPATH')) { exit; }
 
