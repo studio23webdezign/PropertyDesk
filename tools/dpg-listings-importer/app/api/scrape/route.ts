@@ -167,8 +167,9 @@ function parseDetail(html: string, url: string): Listing {
   for (const item of tabTargets) {
     let panel: any = null;
     for (const selector of item.selectors) {
-      const candidate = $(selector).first();
-      if (candidate.length && !usedPanels.has(candidate.get(0))) {
+      let candidate: any;
+      try { candidate = $(selector).first(); } catch { continue; }
+      if (candidate?.length && !usedPanels.has(candidate.get(0))) {
         panel = candidate;
         break;
       }
@@ -179,15 +180,52 @@ function parseDetail(html: string, url: string): Listing {
     if (clean(html)) descriptionParts.push(html);
   }
 
-  // Fallback for page variants without tab panels: use the actual Overview
-  // content container, not a flat list of body text nodes.
+  // DPG's current property template exposes Overview / Features / Location
+  // as tab links, but the links are not reliable panel IDs. When no usable
+  // panel is found, collect the real semantic content blocks in document
+  // order, beginning at the property heading and ending before Location or
+  // Finance. This retains the original paragraph/list/heading markup.
   if (!descriptionParts.length) {
-    const overviewLink = $("a").filter((_, el) => clean($(el).text()).toLowerCase() === "overview").first();
-    const href = overviewLink.attr("href") || "";
-    const target = href.startsWith("#") ? $(href) : $("[class*='overview'], [id*='overview']").first();
-    if (target.length) {
-      const html = cleanPanelHtml($, target);
-      if (clean(html)) descriptionParts.push(html);
+    const blocks = main.find("h1,h2,h3,h4,h5,h6,p,li,dt,dd").toArray();
+    const blockText = (node: any) => clean($(node).text());
+    const introIndex = blocks.findIndex((node: any) => /Great Blank Canvas waiting for a visionary/i.test(blockText(node)));
+    if (introIndex >= 0) {
+      let startIndex = introIndex;
+      for (let i = introIndex - 1; i >= 0; i--) {
+        const node = blocks[i];
+        if (/^h[1-6]$/i.test(node.name || "")) {
+          startIndex = i;
+          break;
+        }
+      }
+
+      const semantic: string[] = [];
+      let listItems: string[] = [];
+      const flushList = () => {
+        if (listItems.length) {
+          semantic.push("<ul>" + listItems.join("") + "</ul>");
+          listItems = [];
+        }
+      };
+      for (let i = startIndex; i < blocks.length; i++) {
+        const node: any = blocks[i];
+        const tag = String(node.name || "").toLowerCase();
+        const text = blockText(node);
+        if (!text) continue;
+        if (i > introIndex && /^h[1-6]$/i.test(tag) && /^(Location|Finance)$/i.test(text)) break;
+        if (tag === "li") {
+          const html = cleanPanelHtml($, node);
+          if (html) listItems.push(html);
+          continue;
+        }
+        flushList();
+        if (/^h[1-6]$/.test(tag) || ["p", "dt", "dd"].includes(tag)) {
+          const html = cleanPanelHtml($, node);
+          if (html) semantic.push(html);
+        }
+      }
+      flushList();
+      if (semantic.length) descriptionParts.push(semantic.join("\\n"));
     }
   }
 
