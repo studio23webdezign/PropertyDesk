@@ -48,7 +48,7 @@ function imageUrls(html: string, pageUrl: string) {
     const values = ($(el).attr("srcset") || "").split(",").map(x => x.trim().split(/\s+/)[0]).filter(Boolean);
     add(values[values.length - 1]);
   });
-  return [...found].filter(url => !/logo|icon|avatar|placeholder/i.test(url)).slice(0, 16);
+  return [...found].filter(url => !/logo|icon|avatar|placeholder/i.test(url));
 }
 function safeExt(url: string, contentType: string) {
   const ext = new URL(url).pathname.match(/\.(jpe?g|png|webp|gif|avif)$/i)?.[0]?.toLowerCase();
