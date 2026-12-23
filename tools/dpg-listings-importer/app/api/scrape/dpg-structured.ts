@@ -52,7 +52,16 @@ function readAssignedObject(html: string, key: string): RecordValue {
     if (ch === "}") {
       depth--;
       if (depth === 0) {
-        try { return JSON.parse(html.slice(start, i + 1)); } catch { return {}; }
+        try {
+          const literal = html.slice(start, i + 1);
+          try { return JSON.parse(literal); } catch {
+            const normalized = literal
+              .replace(/([{,]\\s*)([A-Za-z_$][\\w$]*)\\s*:/g, '$1"$2":')
+              .replace(/'([^'\\\\]*(?:\\\\.[^'\\\\]*)*)'/g, (_m, value) => JSON.stringify(value))
+              .replace(/,\\s*([}\\]])/g, '$1');
+            return JSON.parse(normalized);
+          }
+        } catch { return {}; }
       }
     }
   }
