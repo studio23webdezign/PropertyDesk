@@ -14,6 +14,7 @@ type Listing = {
 const HOSTS = new Set(["www.dpgprop.co.za", "dpgprop.co.za"]);
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36";
 const clean = (v: string | undefined | null) => (v || "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+const htmlEscape = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const absolute = (src: string, base: string) => {
   try { const u = new URL(src, base); return /^https?:$/.test(u.protocol) ? u.href : ""; } catch { return ""; }
 };
@@ -131,21 +132,21 @@ function parseDetail(html: string, url: string): Listing {
     if (/^disclaimer$/i.test(text)) { inDisclaimer = true; continue; }
     if (inDisclaimer) continue;
     if (/^(overview|features|location|finance)$/i.test(text)) {
-      if (/^(overview|features|location)$/i.test(text)) descriptionParts.push(`<h2>${text}</h2>`);
+      if (/^(overview|features|location)$/i.test(text)) descriptionParts.push(`<h2>${htmlEscape(text)}</h2>`);
       continue;
     }
     if (/dormehl phalane property group|show phone number|view my listings|request info|contact agent|contact me|newsletter|property alerts|\\bsend\\b|\\bprint\\b|download brochure|share this listing|street map|street view|google map for|monthly bond repayment|total amount repayable|monthly repayment|calculators?:|transfer costs|bond affordability|please send me more information|this site is protected|recaptcha/i.test(text)) continue;
     if (text.length < 2 || seenDescription.has(text)) continue;
     seenDescription.add(text);
     const tag = (el as any).tagName?.toLowerCase();
-    if (tag === "h1" || tag === "h2" || tag === "h3") descriptionParts.push(`<h3>${text}</h3>`);
-    else if (tag === "li") descriptionParts.push(`<li>${text}</li>`);
-    else if (tag === "dt" || tag === "dd") descriptionParts.push(`<p><strong>${text}</strong></p>`);
-    else descriptionParts.push(`<p>${text}</p>`);
+    if (tag === "h1" || tag === "h2" || tag === "h3") descriptionParts.push(`<h3>${htmlEscape(text)}</h3>`);
+    else if (tag === "li") descriptionParts.push(`<li>${htmlEscape(text)}</li>`);
+    else if (tag === "dt" || tag === "dd") descriptionParts.push(`<p><strong>${htmlEscape(text)}</strong></p>`);
+    else descriptionParts.push(`<p>${htmlEscape(text)}</p>`);
   }
   let description = descriptionParts.length
     ? descriptionParts.join("\\n")
-    : `<p>${meta($, ["og:description", "description"])}</p>`;
+    : `<p>${htmlEscape(meta($, ["og:description", "description"]))}</p>`;
 
   const pathParts = new URL(url).pathname.split("/").filter(Boolean);
   const category = pathParts[1] || "";
