@@ -222,6 +222,15 @@ function dpg_gallery_repair_page() {
                 'fields' => 'ids'
             ]);
             $existing = array_values(array_unique(array_merge($existing, $listing_attachments)));
+
+            // Clean up every image attachment already parented to this property,
+            // including duplicate WXR imports that would otherwise show under Documents.
+            foreach ($listing_attachments as $child_attachment_id) {
+                if (wp_attachment_is_image($child_attachment_id)) {
+                    wp_update_post(['ID' => $child_attachment_id, 'post_parent' => 0]);
+                }
+            }
+
             $gallery_ids = [];
 
             foreach ($urls as $url) {
