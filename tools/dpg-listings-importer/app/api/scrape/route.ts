@@ -84,7 +84,8 @@ function extractImages($: ReturnType<typeof load>, url: string, html: string) {
 }
 function parseDetail(html: string, url: string): Listing {
   const $ = load(html);
-  const title = meta($, ["og:title"]) || firstText($, ["main h1", "h1", ".property-title", ".listing-title"]) || clean($("title").text());
+  const rawTitle = meta($, ["og:title"]) || firstText($, ["main h1", "h1", ".property-title", ".listing-title"]) || clean($("title").text());
+  const title = rawTitle.replace(/\\s*\\|\\s*Dormehl Phalane Property Group\\s*$/i, "").trim();
   const main = $("main").length ? $("main") : $("body");
   const mainText = clean(main.text());
   const pageText = clean($("body").text());
@@ -115,10 +116,36 @@ function parseDetail(html: string, url: string): Listing {
   const floorSize = pick([/Floor\s+size\s*([\d,.]+\s*(?:m²|m2|sqm))/i, /Building\s+size\s*([\d,.]+\s*(?:m²|m2|sqm))/i]);
   const erfSize = pick([/(?:Land|Erf)\s+size\s*([\d,.]+\s*(?:Ha|ha|m²|m2|sqm))/i]);
 
-  const contentBlocks = main.find("p, li").map((_, el) => clean($(el).text())).get()
-    .filter(text => text.length > 20 && !/disclaimer|prospective purchasers|monthly bond repayment|contact me|total amount repayable|monthly repayment/i.test(text));
-  let description = contentBlocks.join("\n\n");
-  if (!description) description = meta($, ["og:description", "description"]);
+  // Build semantic HTML from the property details, not the short SEO excerpt.
+  // Keep the overview, property features, sizes, listing information and location.
+  // Exclude navigation, agent cards, contact forms, disclaimers and site chrome.
+  const descriptionNodes = main.find("h1, h2, h3, p, li, dt, dd").toArray();
+  const descriptionParts: string[] = [];
+  const seenDescription = new Set<string>();
+  let inDisclaimer = false;
+  for (const el of descriptionNodes) {
+    const node = $(el);
+    if (node.closest("nav, header, footer, form, aside, script, style").length) continue;
+    const text = clean(node.text());
+    if (!text) continue;
+    if (/^disclaimer$/i.test(text)) { inDisclaimer = true; continue; }
+    if (inDisclaimer) continue;
+    if (/^(overview|features|location|finance)$/i.test(text)) {
+      if (/^(overview|features|location)$/i.test(text)) descriptionParts.push(`<h2>${text}</h2>`);
+      continue;
+    }
+    if (/dormehl phalane property group|show phone number|view my listings|request info|contact agent|contact me|newsletter|property alerts|\\bsend\\b|\\bprint\\b|download brochure|share this listing|street map|street view|google map for|monthly bond repayment|total amount repayable|monthly repayment|calculators?:|transfer costs|bond affordability|please send me more information|this site is protected|recaptcha/i.test(text)) continue;
+    if (text.length < 2 || seenDescription.has(text)) continue;
+    seenDescription.add(text);
+    const tag = (el as any).tagName?.toLowerCase();
+    if (tag === "h1" || tag === "h2" || tag === "h3") descriptionParts.push(`<h3>${text}</h3>`);
+    else if (tag === "li") descriptionParts.push(`<li>${text}</li>`);
+    else if (tag === "dt" || tag === "dd") descriptionParts.push(`<p><strong>${text}</strong></p>`);
+    else descriptionParts.push(`<p>${text}</p>`);
+  }
+  let description = descriptionParts.length
+    ? descriptionParts.join("\\n")
+    : `<p>${meta($, ["og:description", "description"])}</p>`;
 
   const pathParts = new URL(url).pathname.split("/").filter(Boolean);
   const category = pathParts[1] || "";
