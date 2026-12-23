@@ -22,7 +22,7 @@ Create a fine-grained personal access token restricted to this repository with *
 
 ## Current extraction strategy
 
-The server route requests the paginated agent pages, discovers property detail URLs, then extracts common metadata, text labels, and image URLs. DPG may block server-side requests or render content in a way that requires a browser. When no listings are returned, use an HTML-site download or a future browser automation adapter; this app does not bypass access controls.
+The server route requests the paginated agent pages, discovers property detail URLs, then extracts common metadata, text labels, and image URLs. DPG may block server-side requests or render content in a way that requires a browser. When no listings are returned, DPG may be blocking server requests or requiring a full browser session. The current build reports that limitation rather than bypassing access controls.
 
 ## XML behavior
 
