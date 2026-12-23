@@ -63,6 +63,9 @@ export default function Home() {
   const [error, setError] = useState("");
   const [progress, setProgress] = useState("");
   const [selected, setSelected] = useState<Record<string, boolean>>({});
+  const [savingPages, setSavingPages] = useState(false);
+  const [saveStatus, setSaveStatus] = useState("");
+  const [saveError, setSaveError] = useState("");
   const selectedListings = useMemo(() => listings.filter(x => selected[x.url] !== false), [listings, selected]);
 
   async function scrape() {
@@ -77,6 +80,35 @@ export default function Home() {
       if (data.pageErrors?.length) setError(data.pageErrors.join(" · "));
     } catch (e) { setError(e instanceof Error ? e.message : "Scrape failed"); setProgress(""); }
     finally { setBusy(false); }
+  }
+
+  async function saveFullPages() {
+    setSavingPages(true); setSaveError(""); setSaveStatus("Collecting individual property pages and images...");
+    try {
+      const res = await fetch("/api/save-pages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ agentUrl, startPage: Number(startPage), endPage: Number(endPage) })
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Could not save the DPG pages.");
+      }
+      const blob = await res.blob();
+      const disposition = res.headers.get("content-disposition") || "";
+      const match = disposition.match(/filename="?([^"]+)"?/i);
+      const filename = match?.[1] || "dpg-property-pages.zip";
+      const objectUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objectUrl; a.download = filename; a.click();
+      URL.revokeObjectURL(objectUrl);
+      const count = res.headers.get("x-dpg-saved-pages") || "?";
+      const images = res.headers.get("x-dpg-saved-images") || "?";
+      setSaveStatus(`ZIP downloaded: ${count} property pages and ${images} images. Check the manifest inside the ZIP.`);
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : "Page saving failed.");
+      setSaveStatus("");
+    } finally { setSavingPages(false); }
   }
 
   async function commitToGitHub() {
