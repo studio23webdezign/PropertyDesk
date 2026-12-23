@@ -180,19 +180,39 @@ function parseDetail(html: string, url: string): Listing {
     if (clean(html)) descriptionParts.push(html);
   }
 
-  // DPG's current property template exposes Overview / Features / Location
-  // as tab links, but the links are not reliable panel IDs. When no usable
-  // panel is found, collect the real semantic content blocks in document
-  // order, beginning at the property heading and ending before Location or
-  // Finance. This retains the original paragraph/list/heading markup.
-  const existingDescriptionText = descriptionParts.join(" ").replace(/<[^>]*>/g, " ");
-  // A tab selector can resolve to a heading-only or otherwise incomplete
-  // element. Treat it as a miss unless the actual overview introduction is
-  // present, then use the semantic document-order fallback.
-  if (!/Great Blank Canvas waiting for a visionary/i.test(existingDescriptionText)) {
-    const blocks = main.find("h1,h2,h3,h4,h5,h6,p,li,dt,dd").toArray();
-    const blockText = (node: any) => clean($(node).text());
-    const introIndex = blocks.findIndex((node: any) => /Great Blank Canvas waiting for a visionary/i.test(blockText(node)));
+  // DPG's narrative copy is not consistently marked up as p/li elements.
+  // First locate the actual introductory sentence anywhere in the DOM, then
+  // climb to the smallest containing element that also includes the later
+  // farm-portion paragraph. This captures div/span-based copy that the
+  // previous semantic-block-only fallback silently missed.
+  const introPhrase = "Great Blank Canvas waiting for a visionary";
+  const portionPhrase = "The farm is divided into 2 portions";
+  const introNodes = main.find("*").filter((_, el) => {
+    const text = clean($(el).text());
+    return text.includes(introPhrase) && text.includes(portionPhrase);
+  }).toArray();
+
+  let narrativeRoot: any = null;
+  if (introNodes.length) {
+    narrativeRoot = introNodes
+      .filter((node: any) => clean($(node).text()).length >= 500)
+      .sort((a: any, b: any) => clean($(a).text()).length - clean($(b).text()).length)[0] || null;
+  }
+
+  if (narrativeRoot) {
+    const narrativeHtml = cleanPanelHtml($, narrativeRoot);
+    if (narrativeHtml && narrativeHtml.replace(/<[^>]*>/g, " ").includes(introPhrase)) {
+      descriptionParts.length = 0;
+      descriptionParts.push(narrativeHtml);
+    }
+  }
+
+  // Secondary fallback for pages where the overview is represented by
+  // semantic headings/paragraphs/lists rather than one narrative container.
+  const currentDescriptionText = descriptionParts.join(" ").replace(/<[^>]*>/g, " ");
+  if (!currentDescriptionText.includes(introPhrase)) {
+    const blocks = main.find("h1,h2,h3,h4,h5,h6,p,li,dt,dd,div,span").toArray();
+    const introIndex = blocks.findIndex((node: any) => clean($(node).text()).includes(introPhrase));
     if (introIndex >= 0) {
       let startIndex = introIndex;
       for (let i = introIndex - 1; i >= 0; i--) {
@@ -202,40 +222,26 @@ function parseDetail(html: string, url: string): Listing {
           break;
         }
       }
-
       const semantic: string[] = [];
-      let listItems: string[] = [];
-      const flushList = () => {
-        if (listItems.length) {
-          semantic.push("<ul>" + listItems.join("") + "</ul>");
-          listItems = [];
-        }
-      };
+      const seenText = new Set<string>();
       for (let i = startIndex; i < blocks.length; i++) {
         const node: any = blocks[i];
         const tag = String(node.name || "").toLowerCase();
-        const text = blockText(node);
-        if (!text) continue;
+        const text = clean($(node).text());
+        if (!text || seenText.has(text)) continue;
         if (i > introIndex && /^h[1-6]$/i.test(tag) && (/^(Location|Finance)$/i.test(text) || (city && text.toLowerCase() === city.toLowerCase()))) break;
-        if (tag === "li") {
-          const html = cleanPanelHtml($, node);
-          if (html) listItems.push(html);
-          continue;
-        }
-        flushList();
-        if (/^h[1-6]$/.test(tag) || ["p", "dt", "dd"].includes(tag)) {
-          const html = cleanPanelHtml($, node);
-          if (html) semantic.push(html);
-        }
+        // Avoid adding wrapper text and its nested children more than once.
+        if (["div", "span"].includes(tag) && blocks.some((child: any, j: number) => j > i && j < i + 12 && child.parent === node)) continue;
+        seenText.add(text);
+        const html = cleanPanelHtml($, node);
+        if (html) semantic.push(html);
       }
-      flushList();
       if (semantic.length) {
         descriptionParts.length = 0;
         descriptionParts.push(semantic.join("\\n"));
       }
     }
   }
-
   const description = descriptionParts.length
     ? descriptionParts.join("\\n")
     : "<p>" + htmlEscape(meta($, ["og:description", "description"])) + "</p>";
