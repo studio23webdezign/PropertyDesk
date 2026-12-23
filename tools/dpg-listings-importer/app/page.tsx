@@ -193,8 +193,7 @@ export default function Home() {
       <label>GitHub personal access token<input type="password" autoComplete="off" value={token} onChange={e=>setToken(e.target.value)} placeholder="github_pat_..." /></label>
       <div className="hint">Token is held only in this browser tab and sent directly to GitHub. Use a fine-grained token restricted to PropertyDesk with Contents: Read and write. Never paste a token into a shared computer.</div>
       <button className="primary" disabled={busy || selectedListings.length===0} onClick={commitToGitHub}>Validate XML & save to GitHub <span>→</span></button>
-      <div className="hint">Important: this step only creates and saves a WordPress XML export in GitHub. It does not publish listings to WordPress. Download the generated XML after saving, import it through WordPress → Tools → Import → WordPress, WordPress will import the photos into Media Library; the XML keeps them unattached to the property so they are not treated as property documents.</div>
-      <button className="subtle" type="button" onClick={downloadGalleryRepair}>Download MyHome gallery repair plugin (.php)</button>
+      <div className="hint">Important: this step only creates and saves a WordPress XML export in GitHub. It does not publish listings to WordPress. Download the generated XML after saving, import it through WordPress → Tools → Import → WordPress. WordPress stores image files as Media Library attachments, but the XML sets their parent to 0 so they are not attached as property documents. The MyHome gallery references are stored in myhome_344.</div>
     </section>
     <footer><span>PropertyDesk · DPG importer</span><span>Existing XML entries are preserved · duplicate source URLs are skipped</span></footer>
   </main>;
