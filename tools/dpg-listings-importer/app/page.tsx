@@ -8,7 +8,7 @@ type Listing = {
   floorSize: string; erfSize: string; images: string[]; reference: string;
 };
 
-const AGENT_URL = "https://www.dpgprop.co.za/results/agent/18431/";
+const AGENT_URL = "https://www.dpgprop.co.za/results/agricultural/for-sale/louis-trichardt/levubu/farm/515695/";
 const XML_URL = "https://raw.githubusercontent.com/studio23webdezign/PropertyDesk/main/northernrealityestate.WordPress.2026-12-23.xml";
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const cdata = (s: string) => "<![CDATA[" + s.replace(/]]>/g, "]]]]><![CDATA[>") + "]]>";
@@ -33,7 +33,7 @@ function buildItems(listings: Listing[], xml: string) {
     ].join("");
     const metas = [
       metaXml("_edit_last", "1"), metaXml("myhome_5463", listing.bedrooms), metaXml("myhome_5462", listing.bathrooms),
-      metaXml("myhome_340", listing.floorSize || listing.erfSize), metaXml("myhome_130_myhome_13", listing.status === "For Sale" ? listing.price.replace(/[^0-9.]/g, "") : ""),
+      metaXml("myhome_340", listing.erfSize || listing.floorSize), metaXml("myhome_130_myhome_13", listing.status === "For Sale" ? listing.price.replace(/[^0-9.]/g, "") : ""),
       metaXml("myhome_5974_myhome_13", listing.status === "For Rent" ? listing.price.replace(/[^0-9.]/g, "") : ""),
       metaXml("myhome_153_address", listing.address), metaXml("myhome_145", phpArray(imageIds)),
       ...(imageIds.length ? [metaXml("_thumbnail_id", String(imageIds[0]))] : []),
@@ -147,11 +147,11 @@ export default function Home() {
     <header className="top"><div className="brand"><span className="mark">PD</span><div><b>PropertyDesk</b><small>DATA IMPORT TOOLS</small></div></div><span className="tag">DPG CONNECTOR · BETA</span></header>
     <section className="hero"><div className="eyebrow">PROPERTY IMPORT WORKSPACE</div><h1>Bring DPG listings<br/><em>into your repository.</em></h1><p>Collect agent listings, inspect property data and publish a MyHome-ready WordPress XML update directly to GitHub.</p></section>
     <section className="panel">
-      <div className="sectionHead"><div><span className="step">01</span><h2>Source & pagination</h2></div><span className="muted">DPG Property Group</span></div>
-      <label>Agent listing URL<input value={agentUrl} onChange={e=>setAgentUrl(e.target.value)} /></label>
+      <div className="sectionHead"><div><span className="step">01</span><h2>Source URL</h2></div><span className="muted">DPG Property Group</span></div>
+      <label>DPG agent URL or individual property URL<input value={agentUrl} onChange={e=>setAgentUrl(e.target.value)} /></label>
       <div className="two"><label>First page<input type="number" min="1" value={startPage} onChange={e=>setStartPage(e.target.value)} /></label><label>Last page<input type="number" min="1" value={endPage} onChange={e=>setEndPage(e.target.value)} /></label></div>
-      <div className="hint">Default range: pages 1–13. The importer follows listing detail links and extracts available fields and image URLs.</div>
-      <button className="primary" disabled={busy} onClick={scrape}>{busy ? "Working..." : "Scan DPG listings"} <span>↗</span></button>
+      <div className="hint">Paste an individual property URL to test one listing directly, or an agent results URL to scan its selected page range. Category/search pages are rejected.</div>
+      <button className="primary" disabled={busy} onClick={scrape}>{busy ? "Working..." : "Extract property data"} <span>↗</span></button>
     </section>
     {(progress || error || message) && <section className="status"><div>{progress}</div>{message && <p className="success">{message}</p>}{error && <p className="error">{error}</p>}</section>}
     {listings.length > 0 && <section className="panel">
