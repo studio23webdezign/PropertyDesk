@@ -135,7 +135,7 @@ export default function Home() {
       const response = await fetch(XML_TEMPLATE_URL, { cache: "no-store" });
       if (!response.ok) throw new Error("Could not load the clean WordPress XML template.");
       const template = await response.text();
-      const cleanTemplate = template.replace(/<item(?:\\s[^>]*)?>[\\s\\S]*?<\\/item>/g, "");
+      const cleanTemplate = template.replace(/<item(?:\s[^>]*)?>[\s\S]*?<\/item>/g, "");
       const built = buildItems(selectedListings, cleanTemplate);
       if (!built.added) throw new Error("No properties were added to the export.");
       const parsed = new DOMParser().parseFromString(built.xml, "application/xml");
