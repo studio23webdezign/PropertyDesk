@@ -13,7 +13,7 @@ type Listing = {
 
 const HOSTS = new Set(["www.dpgprop.co.za", "dpgprop.co.za"]);
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36";
-const clean = (v: string | undefined | null) => (v || "").replace(/\s+/g, " ").trim();
+const clean = (v: string | undefined | null) => (v || "").replace(/\\u00a0/g, " ").replace(/\\s+/g, " ").trim();
 const absolute = (src: string, base: string) => {
   try { const u = new URL(src, base); return /^https?:$/.test(u.protocol) ? u.href : ""; } catch { return ""; }
 };
@@ -34,7 +34,7 @@ const firstText = ($: ReturnType<typeof load>, selectors: string[]) => {
 function isPropertyUrl(raw: string, base: string) {
   try {
     const u = new URL(raw, base);
-    return HOSTS.has(u.hostname) && /^\/results\/(?!agent\/)[^?#]+\/\d+\/?$/i.test(u.pathname);
+    return HOSTS.has(u.hostname) && /^\\/results\\/(?!agent\\/)[^?#]+\\/\\d+\\/?$/i.test(u.pathname);
   } catch { return false; }
 }
 function extractImages($: ReturnType<typeof load>, url: string) {
@@ -42,62 +42,62 @@ function extractImages($: ReturnType<typeof load>, url: string) {
   const add = (raw?: string) => {
     if (!raw) return;
     const full = absolute(raw, url);
-    if (full && /cloudfront\.net\/media\/uploads\//i.test(full) && !/theme-settings|logo|icon|avatar|placeholder/i.test(full)) found.add(full);
+    if (!full || !/d21tw07c6rnmp0\\.cloudfront\\.net\\/media\\/uploads\\//i.test(full)) return;
+    if (/theme-settings|logo|icon|avatar|placeholder|agent|map|office/i.test(full)) return;
+    if (!/\\.(?:jpe?g|png|webp|avif)(?:[?#]|$)/i.test(full)) return;
+    found.add(full);
   };
-  add(meta($, ["og:image"]));
-  // Gallery links generally contain the full-size image; prefer these over thumbnail src values.
+  // Full-size gallery links are preferred. Do not collect site-wide navigation images.
   $("a[href]").each((_, el) => {
     const href = $(el).attr("href") || "";
-    if (/cloudfront\.net\/media\/uploads\//i.test(href)) add(href);
+    if (/d21tw07c6rnmp0\\.cloudfront\\.net\\/media\\/uploads\\//i.test(href)) add(href);
   });
-  $("img").each((_, el) => {
-    const node = $(el);
-    for (const attr of ["data-src", "data-lazy-src", "data-original", "src"]) add(node.attr(attr));
-    for (const attr of ["srcset", "data-srcset"]) {
-      const srcset = node.attr(attr) || "";
-      const candidate = srcset.split(",").map(x => x.trim().split(/\s+/)[0]).filter(Boolean).pop();
-      add(candidate);
-    }
-  });
+  // Only inspect images in the property gallery / main listing content.
+  const scopes = ["main", "[id*=gallery]", "[class*=gallery]", "[class*=property]"];
+  for (const scope of scopes) {
+    $(scope).find("img").each((_, el) => {
+      const node = $(el);
+      for (const attr of ["data-src", "data-lazy-src", "data-original", "src"]) add(node.attr(attr));
+      for (const attr of ["srcset", "data-srcset"]) {
+        const candidates = (node.attr(attr) || "").split(",").map(x => x.trim().split(/\\s+/)[0]).filter(Boolean);
+        add(candidates.pop());
+      }
+    });
+  }
   return [...found].slice(0, 30);
 }
 function parseDetail(html: string, url: string): Listing {
   const $ = load(html);
   const title = meta($, ["og:title"]) || firstText($, ["main h1", "h1", ".property-title", ".listing-title"]) || clean($("title").text());
-  const bodyText = clean($("body").text());
-  const mainText = clean($("main").text()) || bodyText;
-  const pick = (patterns: RegExp[], source = mainText) => {
-    for (const re of patterns) { const m = source.match(re); if (m?.[1]) return clean(m[1]); }
+  const main = $("main").length ? $("main") : $("body");
+  const mainText = clean(main.text());
+  const pageText = clean($("body").text());
+  const source = mainText || pageText;
+  const pick = (patterns: RegExp[], input = source) => {
+    for (const re of patterns) { const m = input.match(re); if (m?.[1]) return clean(m[1]); }
     return "";
   };
 
-  const price = pick([/(R\s?[\d,]+(?:\.\d{2})?(?:\s?(?:pm|per month|p\/m))?)/i]);
-  const reference = pick([/Web\s+Ref\.?\s*([A-Z0-9-]+)/i, /Reference\s*(?:No\.?|Number)?\s*[:#-]?\s*([A-Z0-9-]+)/i]);
-  const locationHeading = firstText($, ["main h2", "h2"]);
-  const location = locationHeading && !/features|overview|finance/i.test(locationHeading) ? locationHeading : "";
+  const price = pick([/R\\s?[\\d,]+(?:\\.\\d{2})?(?:\\s?(?:pm|per month|p\\/m))?/i]);
+  const reference = pick([/Web\\s+Ref\\.?\\s*([A-Z0-9-]+)/i, /Reference\\s*(?:No\\.?|Number)?\\s*[:#-]?\\s*([A-Z0-9-]+)/i]);
   const address = firstText($, ["[itemprop=streetAddress]", ".property-address", ".listing-address"]);
+  const location = firstText($, ["main h2", "h2"]).split(/Features|Finance/i)[0].trim();
   const city = location || address.split(",").slice(-1)[0]?.trim() || "";
 
-  const numberAfter = (label: string) => pick([
-    new RegExp("(\\d+(?:\\.\\d+)?)\\s*(?:" + label + ")\\b", "i"),
-    new RegExp("(?: " + label + ")\\s*[:：]?\\s*(\\d+(?:\\.\\d+)?)", "i")
-  ]);
-  const bedrooms = pick([/(\d+)\s+Bedrooms?\b/i, /(\d+)\s+Beds?\b/i]);
-  const bathrooms = pick([/(\d+)\s+Bathrooms?\b/i, /(\d+)\s+Baths?\b/i]);
-  const garages = pick([/(\d+)\s+Garages?\b/i, /(\d+)\s+Garage\b/i]);
-  const floorSize = pick([/Floor\s+size\s*([\d,.]+\s*(?:m²|m2|sqm))/i, /Building\s+size\s*([\d,.]+\s*(?:m²|m2|sqm))/i]);
-  const erfSize = pick([/(?:Land|Erf)\s+size\s*([\d,.]+\s*(?:Ha|ha|m²|m2|sqm))/i]);
+  // Prefer the labelled summary/features values; narrative text may mention different room counts.
+  const bedrooms = pick([/(\\d+)\\s*Bedrooms?\\b/i, /(\\d+)\\s*Beds?\\b/i]);
+  const bathrooms = pick([/(\\d+)\\s*Bathrooms?\\b/i, /(\\d+)\\s*Baths?\\b/i]);
+  const garageMatch = source.match(/garage\\s+that\\s+accommodates\\s+(\\d+)\\s+vehicles/i)
+    || source.match(/(\\d+)\\s+Garages?\\b/i)
+    || source.match(/(\\d+)\\s+Garage\\b/i);
+  const garages = garageMatch?.[1] || "";
+  const floorSize = pick([/Floor\\s+size\\s*([\\d,.]+\\s*(?:m²|m2|sqm))/i, /Building\\s+size\\s*([\\d,.]+\\s*(?:m²|m2|sqm))/i]);
+  const erfSize = pick([/(?:Land|Erf)\\s+size\\s*([\\d,.]+\\s*(?:Ha|ha|m²|m2|sqm))/i]);
 
-  // Keep the actual overview paragraphs; do not use the full page text as a description.
-  let description = meta($, ["og:description", "description"]);
-  const paragraphs = $("main p").map((_, el) => clean($(el).text())).get().filter(text =>
-    text.length > 35 && !/disclaimer|prospective purchasers|monthly bond repayment|contact me/i.test(text)
-  );
-  if (paragraphs.length) description = paragraphs.join("\n\n");
-  if (!description) {
-    const overview = mainText.match(/(?:Overview)([\s\S]*?)(?:Features|Location|Finance)/i);
-    if (overview?.[1]) description = clean(overview[1]);
-  }
+  const contentBlocks = main.find("p, li").map((_, el) => clean($(el).text())).get()
+    .filter(text => text.length > 20 && !/disclaimer|prospective purchasers|monthly bond repayment|contact me|total amount repayable|monthly repayment/i.test(text));
+  let description = contentBlocks.join("\\n\\n");
+  if (!description) description = meta($, ["og:description", "description"]);
 
   const pathParts = new URL(url).pathname.split("/").filter(Boolean);
   const category = pathParts[1] || "";
@@ -108,29 +108,48 @@ function parseDetail(html: string, url: string): Listing {
     : /retail/i.test(category) ? "Retail"
     : /vacant-land/i.test(category) ? "Vacant Land"
     : title.match(/(House|Apartment|Townhouse|Vacant Land|Commercial|Industrial|Duplex|Flat|Farm)/i)?.[1] || "";
-
   const status = /to-let|for-rent|rental/i.test(url) ? "For Rent" : "For Sale";
-  return {
-    url, title, description, price, address, city, propertyType, status,
-    bedrooms, bathrooms, garages, floorSize, erfSize,
-    images: extractImages($, url), reference
-  };
+  return { url, title, description, price, address, city, propertyType, status, bedrooms, bathrooms, garages, floorSize, erfSize, images: extractImages($, url), reference };
+}
+
+async function fetchListing(url: string, referer?: string): Promise<Listing> {
+  const response = await fetch(url, {
+    headers: { "User-Agent": UA, "Accept": "text/html,application/xhtml+xml", ...(referer ? { Referer: referer } : {}) },
+    redirect: "follow", signal: AbortSignal.timeout(18000)
+  });
+  if (!response.ok) throw new Error(`Listing page returned HTTP ${response.status}`);
+  const finalUrl = response.url || url;
+  if (!isPropertyUrl(finalUrl, url)) throw new Error("DPG redirected this URL to a category or non-listing page; it was rejected.");
+  const html = await response.text();
+  const listing = parseDetail(html, finalUrl);
+  if (!listing.title || /properties?\\s*\\|\\s*dormehl|browse our selection/i.test(listing.title)) {
+    throw new Error("The page did not contain an individual property listing.");
+  }
+  return listing;
 }
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json() as { agentUrl?: string; startPage?: number; endPage?: number };
-    const agentUrl = new URL(body.agentUrl || "");
-    if (!HOSTS.has(agentUrl.hostname) || !agentUrl.pathname.includes("/results/agent/")) {
-      return NextResponse.json({ error: "Only DPG agent results URLs are accepted." }, { status: 400 });
+    const sourceUrl = new URL(body.agentUrl || "");
+    if (!HOSTS.has(sourceUrl.hostname)) return NextResponse.json({ error: "Enter a DPG Property Group URL." }, { status: 400 });
+
+    // A single detail URL can be tested directly without scanning agent pagination.
+    if (isPropertyUrl(sourceUrl.href, sourceUrl.href)) {
+      const listing = await fetchListing(sourceUrl.href);
+      return NextResponse.json({ listings: [listing], discovered: 1, extracted: 1, pageErrors: [], note: "" });
     }
+    if (!sourceUrl.pathname.includes("/results/agent/")) {
+      return NextResponse.json({ error: "Use an individual DPG property URL ending in a numeric listing ID, or an agent results URL." }, { status: 400 });
+    }
+
     const start = Math.max(1, Math.floor(Number(body.startPage) || 1));
     const end = Math.min(start + 30, Math.max(start, Math.floor(Number(body.endPage) || start)));
     const headers = { "User-Agent": UA, "Accept": "text/html,application/xhtml+xml" };
     const detailUrls = new Set<string>();
     const pageErrors: string[] = [];
     for (let page = start; page <= end; page++) {
-      const pageUrl = new URL(agentUrl.href);
+      const pageUrl = new URL(sourceUrl.href);
       pageUrl.searchParams.set("page", String(page));
       try {
         const response = await fetch(pageUrl, { headers, redirect: "follow", signal: AbortSignal.timeout(18000) });
@@ -149,19 +168,13 @@ export async function POST(req: NextRequest) {
     const listings: Listing[] = [];
     for (let i = 0; i < urls.length; i += 4) {
       const batch = await Promise.all(urls.slice(i, i + 4).map(async url => {
-        try {
-          const response = await fetch(url, { headers: { ...headers, Referer: agentUrl.href }, redirect: "follow", signal: AbortSignal.timeout(18000) });
-          if (!response.ok) return null;
-          const listing = parseDetail(await response.text(), url);
-          // Reject generic/search pages even if the source returned an unexpected redirect.
-          return listing.title && !/properties?\s*\|\s*dormehl|browse our selection/i.test(listing.title) ? listing : null;
-        } catch { return null; }
+        try { return await fetchListing(url, sourceUrl.href); } catch { return null; }
       }));
       listings.push(...batch.filter((x): x is Listing => !!x));
     }
     return NextResponse.json({
       listings, discovered: urls.length, extracted: listings.length, pageErrors,
-      note: listings.length ? "" : "No individual property pages were extracted. Confirm the selected agent pages contain property links, or upload the saved HTML ZIP."
+      note: listings.length ? "" : "No individual property pages were extracted. Confirm the selected agent pages contain property links, or use a direct property URL."
     });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Scrape failed" }, { status: 500 });
