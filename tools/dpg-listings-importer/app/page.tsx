@@ -36,12 +36,13 @@ function buildItems(listings: Listing[], xml: string) {
       listing.propertyType ? `<category domain="myhome_14" nicename="${slug(listing.propertyType)}">${cdata(listing.propertyType)}</category>` : "",
       `<category domain="myhome_5495" nicename="${slug(listing.status)}">${cdata(listing.status)}</category>`,
     ].join("");
-    const mapAddress = listing.address || [listing.city, listing.province, listing.country].filter(Boolean).join(", ");
+    const mapAddress = listing.address || [listing.suburb, listing.city, listing.province, listing.country].filter(Boolean).join(", ");
     const metas = [
       metaXml("_edit_last", "1"), metaXml("myhome_5463", listing.bedrooms), metaXml("myhome_5462", listing.bathrooms),
       metaXml("myhome_340", listing.erfSize || listing.floorSize), metaXml("myhome_130_myhome_13", listing.status === "For Sale" ? listing.price.replace(/[^0-9.]/g, "") : ""),
       metaXml("myhome_5974_myhome_13", listing.status === "For Rent" ? listing.price.replace(/[^0-9.]/g, "") : ""),
-      metaXml("myhome_153_address", mapAddress), metaXml("myhome_145", phpArray(imageIds)),
+      metaXml("myhome_153_address", mapAddress), metaXml("myhome_344", phpArray(imageIds)),
+      metaXml("myhome_153_lat", listing.latitude), metaXml("myhome_153_lng", listing.longitude),
       metaXml("dpg_image_urls", JSON.stringify(listing.images)),
       ...(imageIds.length ? [metaXml("_thumbnail_id", String(imageIds[0]))] : []),
       metaXml("dpg_source_url", listing.url), metaXml("dpg_reference", listing.reference),
@@ -156,7 +157,7 @@ export default function Home() {
 /**
  * Plugin Name: DPG MyHome Gallery Repair
  * Description: Downloads DPG property photos and connects them to MyHome property galleries.
- * Version: 2.0.0
+ * Version: 2.1.0
  */
 if (!defined('ABSPATH')) { exit; }
 
@@ -214,7 +215,7 @@ function dpg_gallery_repair_page() {
             foreach ($urls as $url) {
                 $url = esc_url_raw($url);
                 $host = strtolower((string) wp_parse_url($url, PHP_URL_HOST));
-                if (!$url || $host !== 'd21tw07c6rnmp0.cloudfront.net') {
+                if (!$url || stripos($url, 'https://') !== 0 || $host !== 'd21tw07c6rnmp0.cloudfront.net') {
                     $failed++;
                     continue;
                 }
@@ -253,6 +254,7 @@ function dpg_gallery_repair_page() {
                         continue;
                     }
                     update_post_meta($attachment_id, '_dpg_source_image_url', $url);
+                    wp_update_post(['ID' => $attachment_id, 'post_parent' => $listing_id]);
                     $existing[] = (int) $attachment_id;
                     $downloaded++;
                 }
@@ -262,7 +264,8 @@ function dpg_gallery_repair_page() {
 
             $gallery_ids = array_values(array_unique(array_filter($gallery_ids)));
             if ($gallery_ids) {
-                update_post_meta($listing_id, 'myhome_145', array_map('strval', $gallery_ids));
+                update_post_meta($listing_id, 'myhome_344', array_map('strval', $gallery_ids));
+                update_post_meta($listing_id, 'myhome_153_address', trim((string) get_post_meta($listing_id, 'myhome_153_address', true)));
                 set_post_thumbnail($listing_id, $gallery_ids[0]);
                 $updated++;
             }
@@ -279,7 +282,7 @@ function dpg_gallery_repair_page() {
     ?>
     <div class="wrap">
       <h1>DPG MyHome Gallery Repair</h1>
-      <p>Downloads the DPG image URLs saved in each imported listing, creates WordPress media attachments, and reconnects the MyHome gallery and featured image. AVIF and WebP uploads are allowed. Only images hosted on the DPG CloudFront media host are downloaded.</p>
+      <p>Downloads the DPG image URLs saved in each imported listing, creates WordPress media attachments, and reconnects the MyHome gallery and featured image. AVIF and WebP uploads are allowed. Only HTTPS images hosted on the DPG CloudFront media host are downloaded.</p>
       <?php if ($result) : ?>
         <div class="notice notice-success"><p><strong>Gallery repair finished.</strong>
         Listings found: <?php echo esc_html($result['total']); ?>.
