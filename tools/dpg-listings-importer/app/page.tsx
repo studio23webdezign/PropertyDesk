@@ -6,6 +6,10 @@ type Listing = {
   url: string; title: string; description: string; price: string; address: string; city: string;
   propertyType: string; status: string; bedrooms: string; bathrooms: string; garages: string;
   floorSize: string; erfSize: string; images: string[]; reference: string;
+  suburb: string; province: string; country: string; currency: string;
+  latitude: string; longitude: string; agentName: string; agentPhone: string;
+  agentUrl: string; listingId: string; branchId: string; features: string[];
+  datePosted: string; dateModified: string;
 };
 
 const AGENT_URL = "https://www.dpgprop.co.za/results/agricultural/for-sale/louis-trichardt/levubu/farm/515695/";
@@ -40,6 +44,13 @@ function buildItems(listings: Listing[], xml: string) {
       ...(imageIds.length ? [metaXml("_thumbnail_id", String(imageIds[0]))] : []),
       metaXml("dpg_source_url", listing.url), metaXml("dpg_reference", listing.reference),
       metaXml("dpg_garages", listing.garages), metaXml("dpg_erf_size", listing.erfSize),
+      metaXml("dpg_suburb", listing.suburb), metaXml("dpg_province", listing.province),
+      metaXml("dpg_country", listing.country), metaXml("dpg_currency", listing.currency),
+      metaXml("dpg_latitude", listing.latitude), metaXml("dpg_longitude", listing.longitude),
+      metaXml("dpg_agent_name", listing.agentName), metaXml("dpg_agent_phone", listing.agentPhone),
+      metaXml("dpg_agent_url", listing.agentUrl), metaXml("dpg_listing_id", listing.listingId),
+      metaXml("dpg_branch_id", listing.branchId), metaXml("dpg_features", listing.features.join(" | ")),
+      metaXml("dpg_date_posted", listing.datePosted), metaXml("dpg_date_modified", listing.dateModified),
     ].join("");
     const imageItems = listing.images.map((image, i) => {
       const imageId = imageIds[i];
@@ -201,7 +212,8 @@ function dpg_gallery_repair_page() {
     {listings.length > 0 && <section className="panel">
       <div className="sectionHead"><div><span className="step">02</span><h2>Review extracted properties</h2></div><strong>{selectedListings.length} / {listings.length} selected</strong></div>
       <div className="toolbar"><button className="subtle" onClick={()=>setSelected({})}>Select all</button><button className="subtle" onClick={()=>setSelected(Object.fromEntries(listings.map(x=>[x.url,false])))}>Clear selection</button><button className="subtle" onClick={downloadPreview}>Export JSON preview</button></div>
-      <div className="listingList">{listings.map((x,i)=><article className="listing" key={x.url}><input aria-label="Include listing" type="checkbox" checked={selected[x.url] !== false} onChange={e=>setSelected(s=>({...s,[x.url]:e.target.checked}))}/><div className="listingBody"><div className="listingTop"><b>{x.title}</b><span>{x.status}</span></div><p>{x.price || "Price not detected"} · {x.address || x.city || "Location not detected"}</p><small>{x.bedrooms || "—"} beds · {x.bathrooms || "—"} baths · {x.images.length} images · {x.reference || "No ref"}</small><a href={x.url} target="_blank" rel="noreferrer">Open source listing ↗</a></div></article>)}</div>
+      <div className="listingList">{listings.map((x,i)=><article className="listing" key={x.url}><input aria-label="Include listing" type="checkbox" checked={selected[x.url] !== false} onChange={e=>setSelected(s=>({...s,[x.url]:e.target.checked}))}/><div className="listingBody"><div className="listingTop"><b>{x.title}</b><span>{x.status}</span></div><p>{x.price || "Price not detected"} · {x.address || x.city || "Location not detected"}</p><small>{x.bedrooms || "—"} beds · {x.bathrooms || "—"} baths · {x.images.length} images · {x.reference || "No ref"}</small>
+<p>{[x.suburb, x.province].filter(Boolean).join(", ")}{x.agentName ? " · Agent: " + x.agentName : ""}{x.features?.length ? " · " + x.features.join(", ") : ""}</p><a href={x.url} target="_blank" rel="noreferrer">Open source listing ↗</a></div></article>)}</div>
     </section>}
     <section className="panel">
       <div className="sectionHead"><div><span className="step">03</span><h2>Commit to GitHub</h2></div><span className="muted">studio23webdezign / PropertyDesk</span></div>
