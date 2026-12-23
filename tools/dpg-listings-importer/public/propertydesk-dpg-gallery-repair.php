@@ -64,7 +64,7 @@ function propertydesk_dpg_repair_all_galleries() {
             continue;
         }
 
-        update_post_meta($listing_id, 'myhome_145', $attachments);
+        update_post_meta($listing_id, 'myhome_145', array_map('strval', $attachments));
         set_post_thumbnail($listing_id, $attachments[0]);
         $repaired++;
         $images_total += count($attachments);
