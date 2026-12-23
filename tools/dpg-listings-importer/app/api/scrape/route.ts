@@ -185,7 +185,11 @@ function parseDetail(html: string, url: string): Listing {
   // panel is found, collect the real semantic content blocks in document
   // order, beginning at the property heading and ending before Location or
   // Finance. This retains the original paragraph/list/heading markup.
-  if (!descriptionParts.length) {
+  const existingDescriptionText = descriptionParts.join(" ").replace(/<[^>]*>/g, " ");
+  // A tab selector can resolve to a heading-only or otherwise incomplete
+  // element. Treat it as a miss unless the actual overview introduction is
+  // present, then use the semantic document-order fallback.
+  if (!/Great Blank Canvas waiting for a visionary/i.test(existingDescriptionText)) {
     const blocks = main.find("h1,h2,h3,h4,h5,h6,p,li,dt,dd").toArray();
     const blockText = (node: any) => clean($(node).text());
     const introIndex = blocks.findIndex((node: any) => /Great Blank Canvas waiting for a visionary/i.test(blockText(node)));
@@ -212,7 +216,7 @@ function parseDetail(html: string, url: string): Listing {
         const tag = String(node.name || "").toLowerCase();
         const text = blockText(node);
         if (!text) continue;
-        if (i > introIndex && /^h[1-6]$/i.test(tag) && /^(Location|Finance)$/i.test(text)) break;
+        if (i > introIndex && /^h[1-6]$/i.test(tag) && (/^(Location|Finance)$/i.test(text) || (city && text.toLowerCase() === city.toLowerCase()))) break;
         if (tag === "li") {
           const html = cleanPanelHtml($, node);
           if (html) listItems.push(html);
@@ -225,7 +229,10 @@ function parseDetail(html: string, url: string): Listing {
         }
       }
       flushList();
-      if (semantic.length) descriptionParts.push(semantic.join("\\n"));
+      if (semantic.length) {
+        descriptionParts.length = 0;
+        descriptionParts.push(semantic.join("\\n"));
+      }
     }
   }
 
