@@ -86,7 +86,7 @@ function extractImages($: ReturnType<typeof load>, url: string, html: string) {
   const rawUrls = html.match(/https?:\\?\/\\?\/d21tw07c6rnmp0\.cloudfront\.net\\?\/media\\?\/uploads\\?\/[^"'\\\s<>]+/gi) || [];
   for (const raw of rawUrls) add(raw.replace(/[),;]+$/, ""));
 
-  return [...found.values()].map(item => item.url).slice(0, 40);
+  return [...found.values()].map(item => item.url);
 }
 function parseDetail(html: string, url: string): Listing {
   const $ = load(html);
@@ -312,26 +312,37 @@ export async function POST(req: NextRequest) {
     const headers = { "User-Agent": UA, "Accept": "text/html,application/xhtml+xml" };
     const detailUrls = new Set<string>();
     const pageErrors: string[] = [];
-    for (let page = start; page <= end; page++) {
-      const pageUrl = new URL(sourceUrl.href);
-      pageUrl.searchParams.set("page", String(page));
-      try {
-        const response = await fetch(pageUrl, { headers, redirect: "follow", signal: AbortSignal.timeout(18000) });
-        if (!response.ok) { pageErrors.push(`Page ${page}: HTTP ${response.status}`); continue; }
-        const $ = load(await response.text());
+    const pageNumbers = Array.from({ length: end - start + 1 }, (_, index) => start + index);
+    // Fetch result pages in small parallel batches, then detail pages in
+    // larger batches so a full agent inventory can finish within the
+    // serverless request window without opening hundreds of connections.
+    for (let i = 0; i < pageNumbers.length; i += 4) {
+      const batch = await Promise.all(pageNumbers.slice(i, i + 4).map(async page => {
+        const pageUrl = new URL(sourceUrl.href);
+        pageUrl.searchParams.set("page", String(page));
+        try {
+          const response = await fetch(pageUrl, { headers, redirect: "follow", signal: AbortSignal.timeout(18000) });
+          if (!response.ok) return { page, html: "", error: `HTTP ${response.status}` };
+          return { page, html: await response.text(), error: "" };
+        } catch (error) {
+          return { page, html: "", error: error instanceof Error ? error.message : "request failed" };
+        }
+      }));
+      for (const result of batch) {
+        if (result.error) { pageErrors.push(`Page ${result.page}: ${result.error}`); continue; }
+        const $ = load(result.html);
         $("a[href]").each((_, el) => {
           const href = $(el).attr("href") || "";
-          if (isPropertyUrl(href, pageUrl.href)) detailUrls.add(new URL(href, pageUrl.href).href.split("#")[0]);
+          if (isPropertyUrl(href, sourceUrl.href)) detailUrls.add(new URL(href, sourceUrl.href).href.split("#")[0]);
         });
-      } catch (error) {
-        pageErrors.push(`Page ${page}: ${error instanceof Error ? error.message : "request failed"}`);
       }
     }
 
     const urls = [...detailUrls].slice(0, 250);
     const listings: Listing[] = [];
-    for (let i = 0; i < urls.length; i += 4) {
-      const batch = await Promise.all(urls.slice(i, i + 4).map(async url => {
+    const detailConcurrency = 10;
+    for (let i = 0; i < urls.length; i += detailConcurrency) {
+      const batch = await Promise.all(urls.slice(i, i + detailConcurrency).map(async url => {
         try { return await fetchListing(url, sourceUrl.href); } catch { return null; }
       }));
       listings.push(...batch.filter((x): x is Listing => !!x));
