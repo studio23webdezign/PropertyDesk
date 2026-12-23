@@ -103,7 +103,7 @@ export function extractDpgStructuredFields(html: string, url: string): DpgStruct
   ].map((v: any) => text(v.name ?? v.value)).filter(Boolean);
   const featureText = $("body").text();
   for (const name of ["Backup Power", "Solar", "Swimming Pool", "Borehole", "Security", "Electric Fence", "Air Conditioning"]) {
-    if (new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, "\\\\$&"), "i").test(featureText)) features.push(name);
+    if (featureText.toLowerCase().includes(name.toLowerCase())) features.push(name);
   }
   const routeId = new URL(url).pathname.split("/").filter(Boolean).pop() || "";
   const amount = priceValue == null ? "" : Number(priceValue).toLocaleString("en-ZA", { maximumFractionDigits: 2 });
