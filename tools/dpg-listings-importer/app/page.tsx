@@ -12,7 +12,7 @@ type Listing = {
   datePosted: string; dateModified: string;
 };
 
-const AGENT_URL = "https://www.dpgprop.co.za/results/agricultural/for-sale/louis-trichardt/levubu/farm/515695/";
+const AGENT_URL = "https://www.dpgprop.co.za/results/agent/18431/";
 const XML_TEMPLATE_URL = "https://raw.githubusercontent.com/studio23webdezign/PropertyDesk/main/northernrealityestate-listings.xml";
 const XML_DOWNLOAD_NAME = "propertydesk-dpg-wordpress-import.xml";
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -43,10 +43,10 @@ function buildItems(listings: Listing[], xml: string) {
       metaXml("_edit_last", "1"), metaXml("myhome_5463", listing.bedrooms), metaXml("myhome_5462", listing.bathrooms),
       metaXml("myhome_340", listing.erfSize || listing.floorSize), metaXml("myhome_130_myhome_13", listing.status === "For Sale" ? listing.price.replace(/[^0-9.]/g, "") : ""),
       metaXml("myhome_5974_myhome_13", listing.status === "For Rent" ? listing.price.replace(/[^0-9.]/g, "") : ""),
-      metaXml("myhome_153_address", mapAddress), metaXml("myhome_344", ""), metaXml("myhome_145", phpArray(imageIds)),
+      metaXml("myhome_153_address", mapAddress), metaXml("myhome_344", ""), metaXml("myhome_145", phpArray([])),
       metaXml("myhome_153_lat", listing.latitude), metaXml("myhome_153_lng", listing.longitude),
       metaXml("dpg_image_urls", JSON.stringify(uniqueImages)),
-      ...(imageIds.length ? [metaXml("_thumbnail_id", String(imageIds[0]))] : []),
+      
       metaXml("dpg_source_url", listing.url), metaXml("dpg_reference", listing.reference),
       metaXml("dpg_garages", listing.garages), metaXml("dpg_erf_size", listing.erfSize),
       metaXml("dpg_suburb", listing.suburb), metaXml("dpg_province", listing.province),
@@ -62,7 +62,7 @@ function buildItems(listings: Listing[], xml: string) {
       const sourceName = image.split("/").pop()?.split("?")[0] || `property-${postId}-${i + 1}`;
       const fileName = sourceName.replace(/\.(?:avif|webp|png|jpe?g)$/i, "") + ".jpg";
       const imageUrl = `https://dpg-listings-importer.vercel.app/api/image/${encodeURIComponent(fileName)}?src=${encodeURIComponent(image)}`;
-      return `<item><title>${cdata(fileName)}</title><link>${esc(imageUrl)}</link><pubDate>Wed, 23 Dec 2026 12:00:00 +0000</pubDate><dc:creator><![CDATA[admin]]></dc:creator><guid isPermaLink="false">${esc(imageUrl)}</guid><description></description><content:encoded><![CDATA[]]></content:encoded><excerpt:encoded><![CDATA[]]></excerpt:encoded><wp:post_id>${imageId}</wp:post_id><wp:post_date><![CDATA[2026-12-23 12:00:00]]></wp:post_date><wp:post_date_gmt><![CDATA[2026-12-23 12:00:00]]></wp:post_date_gmt><wp:post_modified><![CDATA[2026-12-23 12:00:00]]></wp:post_modified><wp:post_modified_gmt><![CDATA[2026-12-23 12:00:00]]></wp:post_modified_gmt><wp:comment_status><![CDATA[closed]]></wp:comment_status><wp:ping_status><![CDATA[closed]]></wp:ping_status><wp:post_name>${cdata(slug(fileName))}</wp:post_name><wp:status><![CDATA[inherit]]></wp:status><wp:post_parent>${postId}</wp:post_parent><wp:menu_order>0</wp:menu_order><wp:post_type><![CDATA[attachment]]></wp:post_type><wp:post_password><![CDATA[]]></wp:post_password><wp:is_sticky>0</wp:is_sticky><wp:attachment_url>${esc(imageUrl)}</wp:attachment_url>${metaXml("_wp_attached_file", `2026/12/${fileName}`)}</item>`;
+      return `<item><title>${cdata(fileName)}</title><link>${esc(imageUrl)}</link><pubDate>Wed, 23 Dec 2026 12:00:00 +0000</pubDate><dc:creator><![CDATA[admin]]></dc:creator><guid isPermaLink="false">${esc(imageUrl)}</guid><description></description><content:encoded><![CDATA[]]></content:encoded><excerpt:encoded><![CDATA[]]></excerpt:encoded><wp:post_id>${imageId}</wp:post_id><wp:post_date><![CDATA[2026-12-23 12:00:00]]></wp:post_date><wp:post_date_gmt><![CDATA[2026-12-23 12:00:00]]></wp:post_date_gmt><wp:post_modified><![CDATA[2026-12-23 12:00:00]]></wp:post_modified><wp:post_modified_gmt><![CDATA[2026-12-23 12:00:00]]></wp:post_modified_gmt><wp:comment_status><![CDATA[closed]]></wp:comment_status><wp:ping_status><![CDATA[closed]]></wp:ping_status><wp:post_name>${cdata(slug(fileName))}</wp:post_name><wp:status><![CDATA[inherit]]></wp:status><wp:post_parent>${postId}</wp:post_parent><wp:menu_order>${i}</wp:menu_order><wp:post_type><![CDATA[attachment]]></wp:post_type><wp:post_password><![CDATA[]]></wp:post_password><wp:is_sticky>0</wp:is_sticky><wp:attachment_url>${esc(imageUrl)}</wp:attachment_url>${metaXml("_wp_attached_file", `2026/12/${fileName}`)}${metaXml("dpg_parent_listing_url", listing.url)}</item>`;
     }).join("");
     items.push(`<item><title>${cdata(cleanListingTitle(listing.title))}</title><link>https://northernrealityestate.co.za/?post_type=myhome_listing&amp;p=${postId}</link><pubDate>Wed, 23 Dec 2026 12:00:00 +0000</pubDate><dc:creator><![CDATA[admin]]></dc:creator><guid isPermaLink="false">https://northernrealityestate.co.za/?post_type=myhome_listing&amp;p=${postId}</guid><description></description><content:encoded>${cdata(listing.description + (listing.url ? `\n\nOriginal listing: ${listing.url}` : ""))}</content:encoded><excerpt:encoded><![CDATA[]]></excerpt:encoded><wp:post_id>${postId}</wp:post_id><wp:post_date><![CDATA[2026-12-23 12:00:00]]></wp:post_date><wp:post_date_gmt><![CDATA[2026-12-23 12:00:00]]></wp:post_date_gmt><wp:post_modified><![CDATA[2026-12-23 12:00:00]]></wp:post_modified><wp:post_modified_gmt><![CDATA[2026-12-23 12:00:00]]></wp:post_modified_gmt><wp:comment_status><![CDATA[closed]]></wp:comment_status><wp:ping_status><![CDATA[closed]]></wp:ping_status><wp:post_name>${cdata(slug(cleanListingTitle(listing.title)) + "-" + postId)}</wp:post_name><wp:status><![CDATA[publish]]></wp:status><wp:post_parent>0</wp:post_parent><wp:menu_order>0</wp:menu_order><wp:post_type><![CDATA[myhome_listing]]></wp:post_type><wp:post_password><![CDATA[]]></wp:post_password><wp:is_sticky>0</wp:is_sticky>${categories}${metas}</item>${imageItems}`);
     added++;
@@ -178,7 +178,7 @@ export default function Home() {
       <div className="sectionHead"><div><span className="step">03</span><h2>Generate & download WordPress XML</h2></div><span className="muted">studio23webdezign / PropertyDesk</span></div>
       <p className="hint">The app starts from a clean WordPress export template, adds only the properties selected above, validates the XML, and downloads the file to your device. Existing XML files in GitHub are left untouched.</p>
       <button className="primary" disabled={busy || selectedListings.length===0} onClick={generateAndDownloadXml}>{busy ? "Generating XML..." : "Generate & download WordPress XML"} <span>↓</span></button>
-      <div className="hint">After downloading, import the file in WordPress → Tools → Import → WordPress. This download does not publish listings automatically. Images are included as Media Library attachment references and MyHome gallery IDs are generated in the export.</div>
+      <div className="hint">Before the first import, install the <a href="/api/gallery-plugin" target="_blank" rel="noreferrer">PropertyDesk MyHome Gallery Repair plugin</a>. Then import this XML in WordPress → Tools → Import → WordPress. The plugin rebuilds each listing gallery from the actual imported attachment IDs, including the featured image. You can run the repair from Tools → DPG Gallery Repair after importing.</div>
     </section>
     <footer><span>PropertyDesk · DPG importer</span><span>Fresh XML export · selected listings only</span></footer>
   </main>;
