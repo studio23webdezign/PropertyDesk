@@ -109,8 +109,10 @@ export function parseDetail(html: string, url: string): Listing {
   const routeParts = new URL(url).pathname.split("/").filter(Boolean);
   const placeParts = routeParts.length >= 6 ? routeParts.slice(-4, -2) : [];
   const humanize = (part: string) => part.split("-").filter(Boolean).map(word => word[0].toUpperCase() + word.slice(1)).join(" ");
-  const routeLocation = placeParts.length === 2 ? `${humanize(placeParts[1])}, ${humanize(placeParts[0])}` : "";
-  const city = locationHeading || routeLocation || address.split(",").slice(-1)[0]?.trim() || "";
+  const routeCity = placeParts.length === 2 ? humanize(placeParts[0]) : "";
+  const routeSuburb = placeParts.length === 2 ? humanize(placeParts[1]) : "";
+  const routeLocation = routeCity && routeSuburb ? `${routeSuburb}, ${routeCity}` : routeCity || routeSuburb;
+  const city = routeCity || address.split(",").slice(-1)[0]?.trim() || locationHeading;
 
   // Prefer the labelled summary/features values; narrative text may mention different room counts.
   const bedrooms = pick([/(\d+)\s*Bedrooms?\b/i, /(\d+)\s*Beds?\b/i]);
@@ -237,9 +239,26 @@ export function parseDetail(html: string, url: string): Listing {
   }
 
   // Only use the meta description if no substantive marketing copy exists.
-  const description = descriptionParts.length
+  let description = descriptionParts.length
     ? descriptionParts.join("\\n")
     : "<p>" + htmlEscape(meta($, ["og:description", "description"])) + "</p>";
+
+  // Some DPG templates expose the marketing copy as ordinary paragraphs
+  // rather than a labelled Overview panel. Recover those paragraphs when
+  // the first pass only captured a heading or a short teaser.
+  if (clean(load(description).root().text()).length < 120) {
+    const paragraphs: string[] = [];
+    main.find("p, li, blockquote").each((_, node) => {
+      const text = clean($(node).text());
+      if (text.length < 35 || /^(features|location|finance|contact agent|request info|print)$/i.test(text)) return;
+      if (/monthly bond repayment|date listed|time listed|land size|floor size/i.test(text) && text.length < 80) return;
+      const htmlBlock = cleanPanelHtml($, node);
+      if (htmlBlock && !paragraphs.includes(htmlBlock)) paragraphs.push(htmlBlock);
+    });
+    if (paragraphs.join("").length > clean(load(description).root().text()).length) {
+      description = paragraphs.join("\\n");
+    }
+  }
 
   const pathParts = new URL(url).pathname.split("/").filter(Boolean);
   const category = pathParts[1] || "";
@@ -253,16 +272,20 @@ export function parseDetail(html: string, url: string): Listing {
   const status = /to-let|for-rent|rental/i.test(url) ? "For Rent" : "For Sale";
   const structured = extractDpgStructuredFields(html, url);
   return {
-    url, title, description, price: structured.price || price, address, city,
+    url, title, description,
+    // The visible asking price on DPG's page is authoritative. Embedded event
+    // payloads can contain unrelated numeric values (e.g. 81 instead of R15.2m).
+    price: price || structured.price,
+    address, city,
     propertyType, status, bedrooms, bathrooms, garages,
     floorSize: structured.floorSize ? Number(structured.floorSize).toLocaleString("en-ZA") + " " + structured.floorSizeUnit : floorSize,
     erfSize: structured.landSize ? Number(structured.landSize).toLocaleString("en-ZA") + " " + structured.landSizeUnit : erfSize,
     images: extractImages($, url, html), reference: reference || structured.listingId,
-    suburb: structured.suburb, province: structured.province, country: structured.country,
+    suburb: structured.suburb || routeSuburb, province: structured.province, country: structured.country,
     currency: structured.currency, latitude: structured.latitude, longitude: structured.longitude,
     agentName: structured.agentName, agentPhone: structured.agentPhone, agentUrl: structured.agentUrl,
     listingId: structured.listingId, branchId: structured.branchId, features: structured.features,
-    datePosted: structured.datePosted, dateModified: structured.dateModified
+    datePosted: structured.datePosted || pick([/Date Listed\\s+(\\d{2}-\\d{2}-\\d{2,4})/i]), dateModified: structured.dateModified || pick([/Date Modified\\s+(\\d{2}-\\d{2}-\\d{2,4})/i])
   };
 }
 
