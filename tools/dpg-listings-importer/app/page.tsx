@@ -102,6 +102,20 @@ export default function Home() {
     finally { setBusy(false); }
   }
 
+  async function loadArchivedListings() {
+    setBusy(true); setError(""); setMessage("Reading archived HTML pages from GitHub...");
+    try {
+      const response = await fetch("/api/archive-listings", { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not read the GitHub HTML archive.");
+      setListings(data.listings || []);
+      setSelected(Object.fromEntries((data.listings || []).map((x: Listing) => [x.url, true])));
+      setProgress(`Loaded ${data.extracted} listings from the GitHub HTML archive (of ${data.discovered} archived pages).`);
+      setMessage(data.pageErrors?.length ? data.pageErrors.slice(0, 3).join(" · ") : "Archive parsed successfully. Review the listings, then generate WordPress XML.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Archive loading failed."); setMessage(""); }
+    finally { setBusy(false); }
+  }
+
   async function saveFullPages() {
     setSavingPages(true); setSaveError(""); setSaveStatus("Collecting individual property pages and images...");
     try {
@@ -175,7 +189,7 @@ export default function Home() {
       <div className="hint">For repository archiving, use a fine-grained token with Contents: Read and write access to studio23webdezign/PropertyDesk. The token is used only for this request and is not stored by the app. Leave it blank to download a ZIP instead.</div>
       <div className="hint">Paste an individual property URL to test one listing directly, or an agent results URL to scan its selected page range. Category/search pages are rejected.</div>
       <button className="primary" disabled={busy} onClick={scrape}>{busy ? "Working..." : "Extract property data"} <span>↗</span></button>
-      <button className="subtle" disabled={savingPages || busy} onClick={saveFullPages}>{savingPages ? "Archiving pages..." : githubToken.trim() ? "Save HTML pages to GitHub" : "Download HTML archive ZIP"} <span>↓</span></button>
+      <button className="subtle" disabled={savingPages || busy} onClick={saveFullPages}>{savingPages ? "Archiving pages..." : githubToken.trim() ? "Save HTML pages to GitHub" : "Download HTML archive ZIP"} <span>↓</span></button>\n      <button className="subtle" disabled={busy} onClick={loadArchivedListings}>Load archived HTML → XML generator <span>↗</span></button>
       {saveStatus && <p className="success">{saveStatus}</p>}
       {saveError && <p className="error">{saveError}</p>}
     </section>
