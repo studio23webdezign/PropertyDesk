@@ -143,7 +143,7 @@ export default function Home() {
       const parsed = new DOMParser().parseFromString(built.xml, "application/xml");
       if (parsed.querySelector("parsererror")) throw new Error("Generated XML failed validation; no file was downloaded.");
       setGeneratedXml(built.xml);
-      setMessage(`WordPress XML generated and validated: ${built.added} listing(s), ${selectedListings.reduce((n, x) => n + new Set(x.images.map(image => image.split("?")[0])).size, 0)} image attachment(s). Download started. This does not import listings into WordPress.`);
+      setMessage(`WordPress XML generated and validated: ${built.added} listing(s), ${selectedListings.reduce((n, x) => n + new Set(x.images.map(image => image.split("?")[0])).size, 0)} photos embedded in description HTML galleries. Download started. This does not import listings into WordPress.`);
       const blob = new Blob([built.xml], { type: "application/xml;charset=utf-8" });
       const objectUrl = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
