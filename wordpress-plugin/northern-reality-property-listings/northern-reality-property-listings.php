@@ -186,7 +186,7 @@ final class NR_Property_Listings {
             if (is_array($json)) $this->collect_json_images($json,$images,$url);
         }
         $id = $webref ?: (preg_match('~(\d+)/?$~',$url,$m) ? $m[1] : md5($url));
-        return ['title'=>$title,'price'=>$price,'web_ref'=>$id,'source_url'=>$url,'description'=>$description,'beds'=>$beds,'baths'=>$baths,'garages'=>$garages,'land_size'=>$land,'floor_size'=>$floor,'location'=>$location,'images'=>array_slice(array_keys($images),0,80)];
+        return ['title'=>$title,'price'=>$price,'web_ref'=>$id,'source_url'=>$url,'description'=>$description,'beds'=>$beds,'baths'=>$baths,'garages'=>$garages,'land_size'=>$land,'floor_size'=>$floor,'location'=>$location,'images'=>array_keys($images)];
     }
     private function collect_json_images($value,&$images,$base) {
         if (!is_array($value)) return;
@@ -205,6 +205,7 @@ final class NR_Property_Listings {
         update_post_meta($id,'_nrpl_web_ref',$d['web_ref']);
         update_post_meta($id,'_nrpl_source_url',$d['source_url']);
         foreach (['price','beds','baths','garages','land_size','floor_size','location'] as $k) update_post_meta($id,'_nrpl_'.$k,sanitize_text_field($d[$k] ?? ''));
+        update_post_meta($id,'_nrpl_price_numeric', preg_match('/[0-9]/', (string)$d['price']) ? (float)str_replace(',', '', preg_replace('/[^0-9,.]/', '', (string)$d['price'])) : 0);
     }
     private function assign_terms($id,$d) {
         if (!empty($d['location'])) wp_set_object_terms($id,[$d['location']],'nr_location',false);
@@ -259,8 +260,8 @@ final class NR_Property_Listings {
         if ($filters['offer']) $args['tax_query'][]=['taxonomy'=>'nr_offer','field'=>'name','terms'=>$filters['offer']];
         if ($filters['beds']) $args['meta_query'][]=['key'=>'_nrpl_beds','value'=>$filters['beds'],'compare'=>'>=','type'=>'NUMERIC'];
         if ($filters['min'] || $filters['max']) {
-            $args['meta_query'][]=['key'=>'_nrpl_price','value'=>$filters['min']?:0,'compare'=>'>=','type'=>'NUMERIC'];
-            if ($filters['max']) $args['meta_query'][]=['key'=>'_nrpl_price','value'=>$filters['max'],'compare'=>'<=','type'=>'NUMERIC'];
+            $args['meta_query'][]=['key'=>'_nrpl_price_numeric','value'=>$filters['min']?:0,'compare'=>'>=','type'=>'NUMERIC'];
+            if ($filters['max']) $args['meta_query'][]=['key'=>'_nrpl_price_numeric','value'=>$filters['max'],'compare'=>'<=','type'=>'NUMERIC'];
         }
         $q=new WP_Query($args);
         ob_start(); echo '<div class="nrpl-wrap"><form class="nrpl-filters" method="get">';
@@ -294,7 +295,7 @@ final class NR_Property_Listings {
     public function single_content($content) {
         if (!is_singular(self::CPT) || !in_the_loop() || !is_main_query()) return $content;
         $id=get_the_ID(); $gallery=get_post_meta($id,'_nrpl_gallery_ids',true); $html='<div class="nrpl-wrap">';
-        if (is_array($gallery) && $gallery) { $html.='<div class="nrpl-gallery">'; foreach(array_slice($gallery,0,12) as $att) { $img=wp_get_attachment_image_url($att,'large'); if($img) $html.='<a href="'.esc_url(wp_get_attachment_url($att)).'"><img loading="lazy" src="'.esc_url($img).'" alt="'.esc_attr(get_the_title()).'"></a>'; } $html.='</div>'; }
+        if (is_array($gallery) && $gallery) { $html.='<div class="nrpl-gallery">'; foreach($gallery as $att) { $img=wp_get_attachment_image_url($att,'large'); if($img) $html.='<a href="'.esc_url(wp_get_attachment_url($att)).'"><img loading="lazy" src="'.esc_url($img).'" alt="'.esc_attr(get_the_title()).'"></a>'; } $html.='</div>'; }
         $html.='<div class="nrpl-detail-layout"><div><div class="nrpl-price">'.esc_html(get_post_meta($id,'_nrpl_price',true)?:'Price on application').'</div><div class="nrpl-facts">';
         foreach(['beds'=>'Bedrooms','baths'=>'Bathrooms','garages'=>'Parking','land_size'=>'Land size','floor_size'=>'Floor size'] as $k=>$label) { $v=get_post_meta($id,'_nrpl_'.$k,true); if($v) $html.='<div class="nrpl-fact"><span class="nrpl-muted">'.esc_html($label).'</span><strong>'.esc_html($v).'</strong></div>'; }
         $html.='</div>'.wp_kses_post($content).'</div><aside><h3>Property location</h3><p>'.esc_html(get_post_meta($id,'_nrpl_location',true)).'</p><p><a class="nrpl-button" href="'.esc_url(get_post_meta($id,'_nrpl_source_url',true)).'" target="_blank" rel="noopener">View original DPG listing</a></p></aside></div></div>';
