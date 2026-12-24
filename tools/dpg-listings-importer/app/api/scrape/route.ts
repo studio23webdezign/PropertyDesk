@@ -260,15 +260,25 @@ export function parseDetail(html: string, url: string): Listing {
     }
   }
 
+  // Keep DPG's separate Features / Sizes / Listing Info facts in the
+  // description too; these are often outside the Overview tab.
+  const featureBlock = source.match(/\\bFeatures\\s+([\\s\\S]*?)(?:\\s+Location\\b|\\s+Finance\\b)/i)?.[1] || "";
+  if (clean(featureBlock).length > 8) {
+    const featureHtml = "<section class=\"dpg-source-features\"><h2>Features and listing information</h2><p>" + htmlEscape(clean(featureBlock)) + "</p></section>";
+    if (!description.includes("dpg-source-features")) description += "\\n" + featureHtml;
+  }
+
   const pathParts = new URL(url).pathname.split("/").filter(Boolean);
   const category = pathParts[1] || "";
-  const propertyType = /agricultural|farm/i.test(category) || /farm/i.test(title) ? "Farm"
-    : /residential/i.test(category) ? (title.match(/(House|Apartment|Townhouse|Flat|Duplex)/i)?.[1] || "Residential")
+  // Use the actual listing title/type before the broad DPG category route.
+  // DPG sometimes places vacant land under its agricultural results section.
+  const titleType = title.match(/(Vacant Land|Smallholding|Farm|House|Apartment|Townhouse|Flat|Duplex|Commercial|Industrial|Retail|Office|Warehouse|Building|Lodge|Place of Worship)/i)?.[1] || "";
+  const propertyType = titleType || (/agricultural|farm/i.test(category) ? "Farm"
+    : /residential/i.test(category) ? "Residential"
     : /commercial/i.test(category) ? "Commercial"
     : /industrial/i.test(category) ? "Industrial"
     : /retail/i.test(category) ? "Retail"
-    : /vacant-land/i.test(category) ? "Vacant Land"
-    : title.match(/(House|Apartment|Townhouse|Vacant Land|Commercial|Industrial|Duplex|Flat|Farm)/i)?.[1] || "";
+    : /vacant-land/i.test(category) ? "Vacant Land" : "");
   const status = /to-let|for-rent|rental/i.test(url) ? "For Rent" : "For Sale";
   const structured = extractDpgStructuredFields(html, url);
   return {
