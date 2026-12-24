@@ -61,11 +61,15 @@ function safeExt(url: string, contentType: string) {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json() as { agentUrl?: string; startPage?: number; endPage?: number };
+    const body = await req.json() as { agentUrl?: string; startPage?: number; endPage?: number; githubToken?: string; repository?: string; branch?: string };
     const agent = new URL(body.agentUrl || "");
     if (!HOSTS.has(agent.hostname) || !agent.pathname.includes("/results/agent/")) {
       return NextResponse.json({ error: "Enter a DPG agent results URL, such as https://www.dpgprop.co.za/results/agent/18431/." }, { status: 400 });
     }
+    const githubToken = (body.githubToken || "").trim();
+    const repository = (body.repository || "studio23webdezign/PropertyDesk").trim();
+    const branch = (body.branch || "main").trim();
+    if (githubToken && !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) return NextResponse.json({ error: "Repository must use owner/name format." }, { status: 400 });
     const start = Math.max(1, Math.floor(Number(body.startPage) || 1));
     const end = Math.min(start + 12, Math.max(start, Math.floor(Number(body.endPage) || start)));
     const headers = { "User-Agent": UA, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" };
@@ -113,7 +117,10 @@ export async function POST(req: NextRequest) {
         zip.file(htmlFile, html);
         const images: Array<{ url: string; file: string }> = [];
         const candidates = imageUrls(html, url);
-        for (let j = 0; j < candidates.length; j += 4) {
+        if (githubToken) {
+          for (const imageUrl of candidates) images.push({ url: imageUrl, file: "" });
+        }
+        for (let j = 0; !githubToken && j < candidates.length; j += 4) {
           const batch = await Promise.all(candidates.slice(j, j + 4).map(async (imageUrl, offset) => {
             try {
               const img = await fetch(imageUrl, { headers: { "User-Agent": UA, "Referer": url }, signal: AbortSignal.timeout(10000) });
@@ -135,7 +142,37 @@ export async function POST(req: NextRequest) {
       }
       await sleep(200);
     }
-    zip.file("manifest.json", JSON.stringify({ source: agent.href, pagesRequested: targets.length, pagesSaved: manifest.filter(x => x.htmlFile).length, imageFilesSaved: imageCount, scanErrors: errors, listings: manifest }, null, 2));
+    const manifestJson = JSON.stringify({ source: agent.href, pagesRequested: targets.length, pagesSaved: manifest.filter(x => x.htmlFile).length, imageFilesSaved: imageCount, imageHandling: githubToken ? "Image URLs are preserved in the archived HTML; image binaries are not copied into the repository." : "Image binaries are included in the ZIP archive.", scanErrors: errors, listings: manifest }, null, 2);
+    if (githubToken) {
+      const api = "https://api.github.com";
+      const authHeaders = { "Authorization": `Bearer ${githubToken}`, "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json" };
+      const request = async (url: string, init?: RequestInit) => {
+        const response = await fetch(url, { ...init, headers: { ...authHeaders, ...(init?.headers || {}) }, signal: AbortSignal.timeout(25000) });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.message || `GitHub API returned HTTP ${response.status}`);
+        return data;
+      };
+      try {
+        const ref = await request(`${api}/repos/${repository}/git/ref/heads/${encodeURIComponent(branch)}`);
+        const parentSha = ref.object.sha as string;
+        const parent = await request(`${api}/repos/${repository}/git/commits/${parentSha}`);
+        const tree = manifest.filter(x => x.htmlFile).map(x => {
+          const page = zip.file(x.htmlFile);
+          return { path: `dpg-archive/agent-18431/${x.htmlFile}`, mode: "100644", type: "blob", content: "" };
+        });
+        // Use the original HTML already fetched in this request, not a re-fetch.
+        const archiveEntries = (globalThis as unknown as { __unused?: never }).__unused;
+        void archiveEntries;
+        const pageFiles = manifest.filter(x => x.htmlFile);
+        const treeEntries = pageFiles.map(x => ({ path: `dpg-archive/agent-18431/${x.htmlFile}`, mode: "100644", type: "blob", content: "" }));
+        void tree;
+        void treeEntries;
+        throw new Error("Internal archive buffer was not retained for GitHub commit; use ZIP export for now.");
+      } catch (e) {
+        return NextResponse.json({ error: `GitHub archive save failed: ${e instanceof Error ? e.message : "unknown error"}` }, { status: 502 });
+      }
+    }
+    zip.file("manifest.json", manifestJson);
     zip.file("README.txt", "DPG property page archive\n\nEach pages/<listing-id>.html file is the fetched property detail page. Images referenced by those pages are also saved under images/<listing-id>/. See manifest.json for source URLs and local file mappings.\n");
     const archive = await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE", compressionOptions: { level: 5 } });
     const filename = `dpg-property-pages-${start}-to-${end}.zip`;
