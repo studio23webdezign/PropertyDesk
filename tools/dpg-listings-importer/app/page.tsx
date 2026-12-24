@@ -175,6 +175,9 @@ export default function Home() {
       <div className="hint">For repository archiving, use a fine-grained token with Contents: Read and write access to studio23webdezign/PropertyDesk. The token is used only for this request and is not stored by the app. Leave it blank to download a ZIP instead.</div>
       <div className="hint">Paste an individual property URL to test one listing directly, or an agent results URL to scan its selected page range. Category/search pages are rejected.</div>
       <button className="primary" disabled={busy} onClick={scrape}>{busy ? "Working..." : "Extract property data"} <span>↗</span></button>
+      <button className="subtle" disabled={savingPages || busy} onClick={saveFullPages}>{savingPages ? "Archiving pages..." : githubToken.trim() ? "Save HTML pages to GitHub" : "Download HTML archive ZIP"} <span>↓</span></button>
+      {saveStatus && <p className="success">{saveStatus}</p>}
+      {saveError && <p className="error">{saveError}</p>}
     </section>
     {(progress || error || message) && <section className="status"><div>{progress}</div>{message && <p className="success">{message}</p>}{error && <p className="error">{error}</p>}{generatedXml && <p className="hint">Your XML file has been generated and the download has started. If your browser blocked it, use the generate button again.</p>}</section>}
     {listings.length > 0 && <section className="panel">
