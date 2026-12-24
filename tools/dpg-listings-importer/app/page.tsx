@@ -36,25 +36,55 @@ function buildItems(listings: Listing[], xml: string) {
     const categories = [
       listing.propertyType ? `<category domain="myhome_14" nicename="${slug(listing.propertyType)}">${cdata(listing.propertyType)}</category>` : "",
       `<category domain="myhome_5495" nicename="${slug(listing.status)}">${cdata(listing.status)}</category>`,
-    ].join("");
+    ].join("") + locationTerms;
     const mapAddress = listing.address || [listing.suburb, listing.city, listing.province, listing.country].filter(Boolean).join(", ");
+    const priceDigits = listing.price.replace(/[^0-9.]/g, "");
+    const landSizeNumber = listing.erfSize.match(/[0-9][0-9,]*(?:\\.[0-9]+)?/)?.[0].replace(/,/g, "") || "";
+    const floorSizeNumber = listing.floorSize.match(/[0-9][0-9,]*(?:\\.[0-9]+)?/)?.[0].replace(/,/g, "") || "";
+    const locationTerms = [
+      listing.city ? `<category domain="myhome_9508" nicename="${slug(listing.city)}">${cdata(listing.city)}</category>` : "",
+      listing.suburb ? `<category domain="myhome_15545" nicename="${slug(listing.suburb)}">${cdata(listing.suburb)}</category>` : "",
+    ].join("");
     const metas = [
-      metaXml("_edit_last", "1"), metaXml("myhome_5463", listing.bedrooms), metaXml("myhome_5462", listing.bathrooms),
-      metaXml("myhome_340", listing.erfSize || listing.floorSize), metaXml("myhome_130_myhome_13", listing.status === "For Sale" ? listing.price.replace(/[^0-9.]/g, "") : ""),
-      metaXml("myhome_5974_myhome_13", listing.status === "For Rent" ? listing.price.replace(/[^0-9.]/g, "") : ""),
-      metaXml("myhome_153_address", mapAddress), metaXml("myhome_344", ""), metaXml("myhome_145", phpArray([])),
-      metaXml("myhome_153_lat", listing.latitude), metaXml("myhome_153_lng", listing.longitude),
+      metaXml("_edit_last", "1"),
+      metaXml("myhome_5463", listing.bedrooms),
+      metaXml("myhome_5462", listing.bathrooms),
+      // MyHome's exported listing uses myhome_340 for the numeric land/erf area.
+      metaXml("myhome_340", landSizeNumber || floorSizeNumber),
+      metaXml("myhome_130_myhome_13", listing.status === "For Sale" ? priceDigits : ""),
+      metaXml("myhome_5974_myhome_13", listing.status === "For Rent" ? priceDigits : ""),
+      metaXml("myhome_153_address", mapAddress),
+      metaXml("myhome_153_lat", listing.latitude),
+      metaXml("myhome_153_lng", listing.longitude),
       metaXml("dpg_image_urls", JSON.stringify(uniqueImages)),
-      
-      metaXml("dpg_source_url", listing.url), metaXml("dpg_reference", listing.reference),
-      metaXml("dpg_garages", listing.garages), metaXml("dpg_erf_size", listing.erfSize),
-      metaXml("dpg_suburb", listing.suburb), metaXml("dpg_province", listing.province),
-      metaXml("dpg_country", listing.country), metaXml("dpg_currency", listing.currency),
-      metaXml("dpg_latitude", listing.latitude), metaXml("dpg_longitude", listing.longitude),
-      metaXml("dpg_agent_name", listing.agentName), metaXml("dpg_agent_phone", listing.agentPhone),
-      metaXml("dpg_agent_url", listing.agentUrl), metaXml("dpg_listing_id", listing.listingId),
-      metaXml("dpg_branch_id", listing.branchId), metaXml("dpg_features", listing.features.join(" | ")),
-      metaXml("dpg_date_posted", listing.datePosted), metaXml("dpg_date_modified", listing.dateModified),
+      metaXml("dpg_source_url", listing.url),
+      metaXml("dpg_reference", listing.reference),
+      metaXml("dpg_garages", listing.garages),
+      metaXml("dpg_bedrooms", listing.bedrooms),
+      metaXml("dpg_bathrooms", listing.bathrooms),
+      metaXml("dpg_price", listing.price),
+      metaXml("dpg_offer_type", listing.status),
+      metaXml("dpg_property_type", listing.propertyType),
+      metaXml("dpg_floor_size", listing.floorSize),
+      metaXml("dpg_floor_size_numeric", floorSizeNumber),
+      metaXml("dpg_erf_size", listing.erfSize),
+      metaXml("dpg_erf_size_numeric", landSizeNumber),
+      metaXml("dpg_location", mapAddress),
+      metaXml("dpg_city", listing.city),
+      metaXml("dpg_suburb", listing.suburb),
+      metaXml("dpg_province", listing.province),
+      metaXml("dpg_country", listing.country),
+      metaXml("dpg_currency", listing.currency),
+      metaXml("dpg_latitude", listing.latitude),
+      metaXml("dpg_longitude", listing.longitude),
+      metaXml("dpg_agent_name", listing.agentName),
+      metaXml("dpg_agent_phone", listing.agentPhone),
+      metaXml("dpg_agent_url", listing.agentUrl),
+      metaXml("dpg_listing_id", listing.listingId),
+      metaXml("dpg_branch_id", listing.branchId),
+      metaXml("dpg_features", listing.features.join(" | ")),
+      metaXml("dpg_date_posted", listing.datePosted),
+      metaXml("dpg_date_modified", listing.dateModified),
     ].join("");
     const galleryHtml = uniqueImages.length
       ? `<section class="propertydesk-description-gallery" aria-label="Property photo gallery"><h3>Property Gallery</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:18px 0;">${uniqueImages.map((image, index) => {
@@ -62,7 +92,41 @@ function buildItems(listings: Listing[], xml: string) {
           return `<figure style="margin:0;min-width:0;"><a href="${esc(imageUrl)}" target="_blank" rel="noopener"><img src="${esc(imageUrl)}" alt="${esc(cleanListingTitle(listing.title))} - photo ${index + 1}" loading="lazy" style="display:block;width:100%;height:220px;object-fit:cover;border-radius:8px;" /></a></figure>`;
         }).join("")}</div></section>`
       : "";
-    const descriptionHtml = (listing.description || "") + galleryHtml;
+    const detailRows: [string, string][] = [
+      ["Listing reference", listing.reference || listing.listingId],
+      ["Offer type", listing.status],
+      ["Property type", listing.propertyType],
+      ["Price", listing.price],
+      ["Location", mapAddress],
+      ["Province", listing.province],
+      ["Country", listing.country],
+      ["Bedrooms", listing.bedrooms],
+      ["Bathrooms", listing.bathrooms],
+      ["Garages", listing.garages],
+      ["Floor size", listing.floorSize],
+      ["Land / erf size", listing.erfSize],
+      ["Agent", listing.agentName],
+      ["Agent telephone", listing.agentPhone],
+      ["Date listed", listing.datePosted],
+      ["Last updated", listing.dateModified],
+    ].filter(([, value]) => !!value);
+    const coordinates = listing.latitude && listing.longitude
+      ? `<p><strong>Map coordinates:</strong> ${esc(listing.latitude)}, ${esc(listing.longitude)} · <a href="https://www.google.com/maps?q=${encodeURIComponent(listing.latitude + "," + listing.longitude)}" target="_blank" rel="noopener">View on Google Maps</a></p>`
+      : "";
+    const detailsHtml = detailRows.length
+      ? `<section class="dpg-property-details"><h2>Property details</h2><table style="width:100%;border-collapse:collapse;margin:12px 0;"><tbody>${detailRows.map(([label, value]) => `<tr><th style="text-align:left;padding:7px 10px;border-bottom:1px solid #ddd;width:38%;">${esc(label)}</th><td style="padding:7px 10px;border-bottom:1px solid #ddd;">${esc(value)}</td></tr>`).join("")}</tbody></table>${coordinates}</section>`
+      : "";
+    const featuresHtml = listing.features.length
+      ? `<section class="dpg-property-features"><h2>Property features</h2><ul>${listing.features.map(feature => `<li>${esc(feature)}</li>`).join("")}</ul></section>`
+      : "";
+    const agentHtml = listing.agentName || listing.agentPhone
+      ? `<section class="dpg-agent-details"><h3>Listing agent</h3><p>${esc(listing.agentName)}${listing.agentPhone ? ` · ${esc(listing.agentPhone)}` : ""}${listing.agentUrl ? ` · <a href="${esc(listing.agentUrl)}" target="_blank" rel="noopener">Agent profile</a>` : ""}</p></section>`
+      : "";
+    const sourceHtml = `<p class="dpg-source-listing"><strong>Original listing:</strong> <a href="${esc(listing.url)}" target="_blank" rel="noopener noreferrer">${esc(listing.url)}</a></p>`;
+    // Keep the original DPG narrative and imported gallery; add a complete,
+    // readable facts section so information is visible even when theme meta
+    // fields are not recognized by a particular MyHome version.
+    const descriptionHtml = [listing.description || "", detailsHtml, featuresHtml, agentHtml, sourceHtml, galleryHtml].filter(Boolean).join("\\n");
     items.push(`<item><title>${cdata(cleanListingTitle(listing.title))}</title><link>https://northernrealityestate.co.za/?post_type=myhome_listing&amp;p=${postId}</link><pubDate>Wed, 23 Dec 2026 12:00:00 +0000</pubDate><dc:creator><![CDATA[admin]]></dc:creator><guid isPermaLink="false">https://northernrealityestate.co.za/?post_type=myhome_listing&amp;p=${postId}</guid><description></description><content:encoded>${cdata(descriptionHtml)}</content:encoded><excerpt:encoded><![CDATA[]]></excerpt:encoded><wp:post_id>${postId}</wp:post_id><wp:post_date><![CDATA[2026-12-23 12:00:00]]></wp:post_date><wp:post_date_gmt><![CDATA[2026-12-23 12:00:00]]></wp:post_date_gmt><wp:post_modified><![CDATA[2026-12-23 12:00:00]]></wp:post_modified><wp:post_modified_gmt><![CDATA[2026-12-23 12:00:00]]></wp:post_modified_gmt><wp:comment_status><![CDATA[closed]]></wp:comment_status><wp:ping_status><![CDATA[closed]]></wp:ping_status><wp:post_name>${cdata(slug(cleanListingTitle(listing.title)) + "-" + postId)}</wp:post_name><wp:status><![CDATA[publish]]></wp:status><wp:post_parent>0</wp:post_parent><wp:menu_order>0</wp:menu_order><wp:post_type><![CDATA[myhome_listing]]></wp:post_type><wp:post_password><![CDATA[]]></wp:post_password><wp:is_sticky>0</wp:is_sticky>${categories}${metas}</item>`);
     added++;
   }
