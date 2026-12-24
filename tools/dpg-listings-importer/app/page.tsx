@@ -91,7 +91,7 @@ export default function Home() {
   async function scrape() {
     setBusy(true); setError(""); setMessage(""); setProgress("Connecting to DPG...");
     try {
-      const res = await fetch("/api/scrape", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agentUrl, startPage: Number(startPage), endPage: Number(endPage), githubToken: githubToken.trim(), repository: "studio23webdezign/PropertyDesk", branch: "main" }) });
+      const res = await fetch("/api/scrape", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agentUrl, startPage: Number(startPage), endPage: Number(endPage) }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not scrape DPG.");
       setListings(data.listings || []);
@@ -108,7 +108,7 @@ export default function Home() {
       const res = await fetch("/api/save-pages", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ agentUrl, startPage: Number(startPage), endPage: Number(endPage) })
+        body: JSON.stringify({ agentUrl, startPage: Number(startPage), endPage: Number(endPage), githubToken: githubToken.trim(), repository: "studio23webdezign/PropertyDesk", branch: "main" })
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
