@@ -303,8 +303,8 @@ final class NR_Property_Listings {
     }
     public function templates($template) {
         if (is_post_type_archive(self::CPT)) {
-            $custom=locate_template('archive-nr_property.php');
-            if($custom) return $custom;
+            $custom=plugin_dir_path(__FILE__).'archive-nr_property.php';
+            if(file_exists($custom)) return $custom;
         }
         return $template;
     }
