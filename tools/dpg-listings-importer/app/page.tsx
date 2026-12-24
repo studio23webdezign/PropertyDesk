@@ -85,12 +85,13 @@ export default function Home() {
   const [savingPages, setSavingPages] = useState(false);
   const [saveStatus, setSaveStatus] = useState("");
   const [saveError, setSaveError] = useState("");
+  const [githubToken, setGithubToken] = useState("");
   const selectedListings = useMemo(() => listings.filter(x => selected[x.url] !== false), [listings, selected]);
 
   async function scrape() {
     setBusy(true); setError(""); setMessage(""); setProgress("Connecting to DPG...");
     try {
-      const res = await fetch("/api/scrape", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agentUrl, startPage: Number(startPage), endPage: Number(endPage) }) });
+      const res = await fetch("/api/scrape", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agentUrl, startPage: Number(startPage), endPage: Number(endPage), githubToken: githubToken.trim(), repository: "studio23webdezign/PropertyDesk", branch: "main" }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not scrape DPG.");
       setListings(data.listings || []);
@@ -112,6 +113,11 @@ export default function Home() {
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error || "Could not save the DPG pages.");
+      }
+      if (githubToken.trim()) {
+        const data = await res.json();
+        setSaveStatus(`Committed ${data.savedPages} HTML pages to ${data.repository}/${data.branch}. Commit: ${data.commit}. Manifest: ${data.manifest}. Image URLs are preserved in each HTML page; image files are not copied.`);
+        return;
       }
       const blob = await res.blob();
       const disposition = res.headers.get("content-disposition") || "";
@@ -165,6 +171,8 @@ export default function Home() {
       <div className="sectionHead"><div><span className="step">01</span><h2>Source URL</h2></div><span className="muted">DPG Property Group</span></div>
       <label>DPG agent URL or individual property URL<input value={agentUrl} onChange={e=>setAgentUrl(e.target.value)} /></label>
       <div className="two"><label>First page<input type="number" min="1" value={startPage} onChange={e=>setStartPage(e.target.value)} /></label><label>Last page<input type="number" min="1" value={endPage} onChange={e=>setEndPage(e.target.value)} /></label></div>
+      <label>GitHub personal access token (optional — saves HTML pages into the repository)<input type="password" autoComplete="off" value={githubToken} onChange={e=>setGithubToken(e.target.value)} placeholder="github_pat_..." /></label>
+      <div className="hint">For repository archiving, use a fine-grained token with Contents: Read and write access to studio23webdezign/PropertyDesk. The token is used only for this request and is not stored by the app. Leave it blank to download a ZIP instead.</div>
       <div className="hint">Paste an individual property URL to test one listing directly, or an agent results URL to scan its selected page range. Category/search pages are rejected.</div>
       <button className="primary" disabled={busy} onClick={scrape}>{busy ? "Working..." : "Extract property data"} <span>↗</span></button>
     </section>
