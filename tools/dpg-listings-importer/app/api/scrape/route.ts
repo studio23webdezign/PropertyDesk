@@ -295,7 +295,7 @@ export function parseDetail(html: string, url: string): Listing {
     currency: structured.currency, latitude: structured.latitude, longitude: structured.longitude,
     agentName: structured.agentName, agentPhone: structured.agentPhone, agentUrl: structured.agentUrl,
     listingId: structured.listingId, branchId: structured.branchId, features: structured.features,
-    datePosted: structured.datePosted || pick([/Date Listed\\s+(\\d{2}-\\d{2}-\\d{2,4})/i]), dateModified: structured.dateModified || pick([/Date Modified\\s+(\\d{2}-\\d{2}-\\d{2,4})/i])
+    datePosted: structured.datePosted || pick([/Date Listed\s+(\d{2}-\d{2}-\d{2,4})/i]), dateModified: structured.dateModified || pick([/Date Modified\s+(\d{2}-\d{2}-\d{2,4})/i])
   };
 }
 
