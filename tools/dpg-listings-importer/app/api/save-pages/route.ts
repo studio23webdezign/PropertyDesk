@@ -102,7 +102,7 @@ export async function POST(req: NextRequest) {
     }
 
     const zip = new JSZip();
-    const manifest: Array<{ id: string; url: string; title: string; htmlFile: string; images: Array<{ url: string; file: string }>; error?: string }> = [];
+    const manifest: Array<{ id: string; url: string; title: string; htmlFile: string; htmlContent?: string; images: Array<{ url: string; file: string }>; error?: string }> = [];
     let imageCount = 0;
     for (let i = 0; i < targets.length; i++) {
       const url = targets[i];
@@ -142,7 +142,8 @@ export async function POST(req: NextRequest) {
       }
       await sleep(200);
     }
-    const manifestJson = JSON.stringify({ source: agent.href, pagesRequested: targets.length, pagesSaved: manifest.filter(x => x.htmlFile).length, imageFilesSaved: imageCount, imageHandling: githubToken ? "Image URLs are preserved in the archived HTML; image binaries are not copied into the repository." : "Image binaries are included in the ZIP archive.", scanErrors: errors, listings: manifest }, null, 2);
+    const publicManifest = manifest.map(({ htmlContent, ...entry }) => entry);
+    const manifestJson = JSON.stringify({ source: agent.href, pagesRequested: targets.length, pagesSaved: manifest.filter(x => x.htmlFile).length, imageFilesSaved: imageCount, imageHandling: githubToken ? "Image URLs are preserved in the archived HTML; image binaries are not copied into the repository." : "Image binaries are included in the ZIP archive.", scanErrors: errors, listings: publicManifest }, null, 2);
     if (githubToken) {
       const api = "https://api.github.com";
       const authHeaders = { "Authorization": `Bearer ${githubToken}`, "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json" };
@@ -156,18 +157,20 @@ export async function POST(req: NextRequest) {
         const ref = await request(`${api}/repos/${repository}/git/ref/heads/${encodeURIComponent(branch)}`);
         const parentSha = ref.object.sha as string;
         const parent = await request(`${api}/repos/${repository}/git/commits/${parentSha}`);
-        const tree = manifest.filter(x => x.htmlFile).map(x => {
-          const page = zip.file(x.htmlFile);
-          return { path: `dpg-archive/agent-18431/${x.htmlFile}`, mode: "100644", type: "blob", content: "" };
+        const treeEntries = manifest.filter(x => x.htmlFile && x.htmlContent).map(x => ({
+          path: `dpg-archive/agent-18431/${x.htmlFile}`, mode: "100644", type: "blob", content: x.htmlContent as string
+        }));
+        treeEntries.push({ path: "dpg-archive/agent-18431/manifest.json", mode: "100644", type: "blob", content: manifestJson });
+        const newTree = await request(`${api}/repos/${repository}/git/trees`, {
+          method: "POST", body: JSON.stringify({ base_tree: parent.tree.sha, tree: treeEntries })
         });
-        // Use the original HTML already fetched in this request, not a re-fetch.
-        const archiveEntries = (globalThis as unknown as { __unused?: never }).__unused;
-        void archiveEntries;
-        const pageFiles = manifest.filter(x => x.htmlFile);
-        const treeEntries = pageFiles.map(x => ({ path: `dpg-archive/agent-18431/${x.htmlFile}`, mode: "100644", type: "blob", content: "" }));
-        void tree;
-        void treeEntries;
-        throw new Error("Internal archive buffer was not retained for GitHub commit; use ZIP export for now.");
+        const commit = await request(`${api}/repos/${repository}/git/commits`, {
+          method: "POST", body: JSON.stringify({ message: `Archive DPG agent 18431 listings (${treeEntries.length - 1} HTML pages)`, tree: newTree.sha, parents: [parentSha] })
+        });
+        await request(`${api}/repos/${repository}/git/refs/heads/${encodeURIComponent(branch)}`, {
+          method: "PATCH", body: JSON.stringify({ sha: commit.sha, force: false })
+        });
+        return NextResponse.json({ savedPages: treeEntries.length - 1, repository, branch, commit: commit.sha, manifest: "dpg-archive/agent-18431/manifest.json", message: "HTML pages and manifest committed to GitHub. Image URLs remain in the HTML; image files were not copied." });
       } catch (e) {
         return NextResponse.json({ error: `GitHub archive save failed: ${e instanceof Error ? e.message : "unknown error"}` }, { status: 502 });
       }
