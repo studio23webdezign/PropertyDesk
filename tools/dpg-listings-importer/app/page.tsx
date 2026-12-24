@@ -55,6 +55,9 @@ function buildItems(listings: Listing[], xml: string) {
       metaXml("myhome_130_myhome_13", listing.status === "For Sale" ? priceDigits : ""),
       metaXml("myhome_5974_myhome_13", listing.status === "For Rent" ? priceDigits : ""),
       metaXml("myhome_153_address", mapAddress),
+      // Keep the gallery metadata slot for the post-import gallery repair plugin.
+      metaXml("myhome_344", ""),
+      metaXml("myhome_145", phpArray([])),
       metaXml("myhome_153_lat", listing.latitude),
       metaXml("myhome_153_lng", listing.longitude),
       metaXml("dpg_image_urls", JSON.stringify(uniqueImages)),
