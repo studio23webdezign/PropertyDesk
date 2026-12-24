@@ -5,7 +5,7 @@ import { extractDpgStructuredFields } from "./dpg-structured";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-type Listing = {
+export type Listing = {
   url: string; title: string; description: string; price: string;
   address: string; city: string; propertyType: string; status: string;
   bedrooms: string; bathrooms: string; garages: string; floorSize: string;
@@ -88,7 +88,7 @@ function extractImages($: ReturnType<typeof load>, url: string, html: string) {
 
   return [...found.values()].map(item => item.url);
 }
-function parseDetail(html: string, url: string): Listing {
+export function parseDetail(html: string, url: string): Listing {
   const $ = load(html);
   const rawTitle = meta($, ["og:title"]) || firstText($, ["main h1", "h1", ".property-title", ".listing-title"]) || clean($("title").text());
   const title = rawTitle.replace(/\s*\|\s*Dormehl Phalane Property Group\s*$/i, "").trim();
