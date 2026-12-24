@@ -136,7 +136,7 @@ export async function POST(req: NextRequest) {
           }));
           for (const item of batch) if (item) { images.push(item); imageCount++; }
         }
-        manifest.push({ id, url, title: String(title).replace(/\s+/g, " ").trim(), htmlFile, images });
+        manifest.push({ id, url, title: String(title).replace(/\s+/g, " ").trim(), htmlFile, htmlContent: html, images });
       } catch (e) {
         manifest.push({ id, url, title: id, htmlFile: "", images: [], error: e instanceof Error ? e.message : "Page could not be saved" });
       }
@@ -158,7 +158,7 @@ export async function POST(req: NextRequest) {
         const parentSha = ref.object.sha as string;
         const parent = await request(`${api}/repos/${repository}/git/commits/${parentSha}`);
         const treeEntries = manifest.filter(x => x.htmlFile && x.htmlContent).map(x => ({
-          path: `dpg-archive/agent-18431/${x.htmlFile}`, mode: "100644", type: "blob", content: x.htmlContent as string
+          path: `dpg-archive/agent-18431/pages/${x.id}.html`, mode: "100644", type: "blob", content: x.htmlContent as string
         }));
         treeEntries.push({ path: "dpg-archive/agent-18431/manifest.json", mode: "100644", type: "blob", content: manifestJson });
         const newTree = await request(`${api}/repos/${repository}/git/trees`, {
