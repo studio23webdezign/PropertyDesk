@@ -28,7 +28,7 @@ The server route requests paginated agent pages, discovers individual property U
 
 - Preserves all existing WXR channel content and listing items.
 - Skips listing URLs already present in the XML.
-- Creates `myhome_listing` entries and WXR attachment entries for extracted image URLs.
+- Creates `myhome_listing` entries and embeds every detected property photo in a responsive HTML gallery appended to the listing description; it does not create separate WXR image attachments.
 - Maps bedrooms, bathrooms, floor/erf size, price, listing status, property type, address, and source URL where detected.\n- Stores additional DPG provenance and structured fields as `dpg_*` post metadata, including coordinates, agent contact details, amenities, source dates, currency, listing ID, and branch ID.
 - Validates the generated XML before sending a GitHub commit.
 - Uses the existing MyHome meta keys found in the current export. Verify importer behavior and taxonomy slugs on a staging WordPress site before production import.
