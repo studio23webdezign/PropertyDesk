@@ -13,7 +13,7 @@ Standalone WordPress plugin for the Northern Reality Estate website. It does not
 3. Open **Properties → DPG Import**.
 4. Confirm the source URL is `https://www.dpgprop.co.za/results/agent/18431/`.
 5. Start with 1–2 pages for the first test. Keep “Publish imported listings immediately” enabled if you want new listings live.
-6. Create a WordPress page called **Properties** and insert `[nr_property_search]`. Set that page as the main Properties link in the site's navigation.
+6. The plugin automatically creates the **/properties/** archive page. Add that URL to the site's navigation. If you want the search interface embedded on another page, create a separate page (for example **/property-search/**) and insert `[nr_property_search]`.
 
 ## Included
 
