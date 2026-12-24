@@ -58,9 +58,7 @@ function buildItems(listings: Listing[], xml: string) {
     ].join("");
     const galleryHtml = uniqueImages.length
       ? `<section class="propertydesk-description-gallery" aria-label="Property photo gallery"><h3>Property Gallery</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:18px 0;">${uniqueImages.map((image, index) => {
-          const sourceName = image.split("/").pop()?.split("?")[0] || `property-${postId}-${index + 1}`;
-          const fileName = sourceName.replace(/\\.(?:avif|webp|png|jpe?g)$/i, "") + ".jpg";
-          const imageUrl = `https://dpg-listings-importer.vercel.app/api/image/${encodeURIComponent(fileName)}?src=${encodeURIComponent(image)}`;
+          const imageUrl = image;
           return `<figure style="margin:0;min-width:0;"><a href="${esc(imageUrl)}" target="_blank" rel="noopener"><img src="${esc(imageUrl)}" alt="${esc(cleanListingTitle(listing.title))} - photo ${index + 1}" loading="lazy" style="display:block;width:100%;height:220px;object-fit:cover;border-radius:8px;" /></a></figure>`;
         }).join("")}</div></section>`
       : "";
