@@ -1,0 +1,25 @@
+name: Package Northern Reality Property Listings
+on:
+  push:
+    branches:
+      - feature/dpg-property-plugin-v1
+    paths:
+      - 'wordpress-plugin/northern-reality-property-listings/**'
+      - '.github/workflows/package-nr-property-plugin.yml'
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check PHP syntax
+        run: php -l wordpress-plugin/northern-reality-property-listings/northern-reality-property-listings.php
+      - name: Build installable plugin ZIP
+        run: |
+          mkdir -p dist
+          cd wordpress-plugin
+          zip -r ../dist/northern-reality-property-listings-0.1.0.zip northern-reality-property-listings
+      - uses: actions/upload-artifact@v4
+        with:
+          name: northern-reality-property-listings-0.1.0
+          path: dist/northern-reality-property-listings-0.1.0.zip
+          retention-days: 14
