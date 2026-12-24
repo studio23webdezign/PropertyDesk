@@ -33,6 +33,10 @@ function buildItems(listings: Listing[], xml: string) {
     seen.add(listing.url);
     const postId = nextId++;
     const uniqueImages = [...new Map(listing.images.map(image => [image.split("?")[0], image])).values()];
+    const locationTerms = [
+      listing.city ? `<category domain="myhome_9508" nicename="${slug(listing.city)}">${cdata(listing.city)}</category>` : "",
+      listing.suburb ? `<category domain="myhome_15545" nicename="${slug(listing.suburb)}">${cdata(listing.suburb)}</category>` : "",
+    ].join("");
     const categories = [
       listing.propertyType ? `<category domain="myhome_14" nicename="${slug(listing.propertyType)}">${cdata(listing.propertyType)}</category>` : "",
       `<category domain="myhome_5495" nicename="${slug(listing.status)}">${cdata(listing.status)}</category>`,
@@ -41,10 +45,6 @@ function buildItems(listings: Listing[], xml: string) {
     const priceDigits = listing.price.replace(/[^0-9.]/g, "");
     const landSizeNumber = listing.erfSize.match(/[0-9][0-9,]*(?:\\.[0-9]+)?/)?.[0].replace(/,/g, "") || "";
     const floorSizeNumber = listing.floorSize.match(/[0-9][0-9,]*(?:\\.[0-9]+)?/)?.[0].replace(/,/g, "") || "";
-    const locationTerms = [
-      listing.city ? `<category domain="myhome_9508" nicename="${slug(listing.city)}">${cdata(listing.city)}</category>` : "",
-      listing.suburb ? `<category domain="myhome_15545" nicename="${slug(listing.suburb)}">${cdata(listing.suburb)}</category>` : "",
-    ].join("");
     const metas = [
       metaXml("_edit_last", "1"),
       metaXml("myhome_5463", listing.bedrooms),
