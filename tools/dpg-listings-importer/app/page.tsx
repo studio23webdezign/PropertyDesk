@@ -43,12 +43,13 @@ function buildItems(listings: Listing[], xml: string) {
     ].join("") + locationTerms;
     const mapAddress = listing.address || [listing.suburb, listing.city, listing.province, listing.country].filter(Boolean).join(", ");
     const priceDigits = listing.price.replace(/[^0-9.]/g, "");
-    const landSizeNumber = listing.erfSize.match(/[0-9][0-9,]*(?:\\.[0-9]+)?/)?.[0].replace(/,/g, "") || "";
-    const floorSizeNumber = listing.floorSize.match(/[0-9][0-9,]*(?:\\.[0-9]+)?/)?.[0].replace(/,/g, "") || "";
+    const landSizeNumber = listing.erfSize.match(/[0-9][0-9,]*(?:\.[0-9]+)?/)?.[0].replace(/,/g, "") || "";
+    const floorSizeNumber = listing.floorSize.match(/[0-9][0-9,]*(?:\.[0-9]+)?/)?.[0].replace(/,/g, "") || "";
     const metas = [
       metaXml("_edit_last", "1"),
       metaXml("myhome_5463", listing.bedrooms),
       metaXml("myhome_5462", listing.bathrooms),
+      metaXml("myhome_15544", listing.garages),
       // MyHome's exported listing uses myhome_340 for the numeric land/erf area.
       metaXml("myhome_340", landSizeNumber || floorSizeNumber),
       metaXml("myhome_130_myhome_13", listing.status === "For Sale" ? priceDigits : ""),
