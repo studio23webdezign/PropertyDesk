@@ -1,19 +1,19 @@
 {
   "source": "https://www.dpgprop.co.za/results/agent/18431/",
-  "pagesRequested": 16,
-  "pagesSaved": 16,
+  "pagesRequested": 15,
+  "pagesSaved": 15,
   "imageFilesSaved": 0,
   "imageHandling": "Image URLs are preserved in the archived HTML; image binaries are not copied into the repository.",
   "scanErrors": [],
   "listings": [
     {
-      "id": "515695",
-      "url": "https://www.dpgprop.co.za/results/agricultural/for-sale/louis-trichardt/levubu/farm/515695/",
-      "title": "123Ha Farm For Sale in Levubu | Dormehl Phalane Property Group",
-      "htmlFile": "pages/515695.html",
+      "id": "1762154",
+      "url": "https://www.dpgprop.co.za/results/residential/for-sale/polokwane/myngenoegen-ah/house/1762154/",
+      "title": "6 Bedroom House For Sale in Myngenoegen AH | Dormehl Phalane Property Group",
+      "htmlFile": "pages/1762154.html",
       "images": [
         {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2025/7/82_86671e976e21492a9a9c7bf3a0898229_t_c_w_1200_h_630.jpg",
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/residential/2024/9/82_09e4e527aea94f8abcb23b0417976ab4_t_c_w_1200_h_630.jpg",
           "file": ""
         },
         {
@@ -21,7 +21,147 @@
           "file": ""
         },
         {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2025/7/82_86671e976e21492a9a9c7bf3a0898229_t_w_1440_h_900.avif",
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/residential/2024/9/82_09e4e527aea94f8abcb23b0417976ab4_t_w_1440_h_900.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/agents/2022/8/82_5ebeda0a733b45578900aa53c6c070ee_t_w_360_h_240.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/agents/2022/8/82_ee39204fb689406eb4a9c6a5eb00805c_t_w_360_h_240.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2024/9/82_91af536858ca4887b0bc239bc0d32c49_t_w_640_h_480.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_7f8ccebe079c4a75a5c0b2f11a13102b_t_w_216_h_120.avif",
+          "file": ""
+        }
+      ]
+    },
+    {
+      "id": "260542",
+      "url": "https://www.dpgprop.co.za/results/commercial/for-sale/thohoyandou/thohoyandou/apartment-block/260542/",
+      "title": "1,300m² Apartment Block For Sale in Thohoyandou | Dormehl Phalane Property Group",
+      "htmlFile": "pages/260542.html",
+      "images": [
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2024/3/82_2765bbb6170a4e839127a758c8e970ea_t_c_w_1200_h_630.jpg",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_2ddd57713792429d87874b98644ad7d1.png",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2024/3/82_2765bbb6170a4e839127a758c8e970ea_t_w_1440_h_900.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/undefined/2024/6/82_0db5bd00b06941bc9b9df6534204eec3_t_w_360_h_240.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/agents/2022/8/82_ee39204fb689406eb4a9c6a5eb00805c_t_w_360_h_240.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2025/10/82_e9f220bdce8f4f318f7c18a7411f2c48_t_w_640_h_480.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_7f8ccebe079c4a75a5c0b2f11a13102b_t_w_216_h_120.avif",
+          "file": ""
+        }
+      ]
+    },
+    {
+      "id": "246870",
+      "url": "https://www.dpgprop.co.za/results/commercial/for-sale/thohoyandou/thohoyandou-rural/guesthouse/246870/",
+      "title": "1,200m² Guesthouse For Sale in Thohoyandou Rural | Dormehl Phalane Property Group",
+      "htmlFile": "pages/246870.html",
+      "images": [
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2024/2/82_78f5316e47d346a0a65d87db178e925e_t_c_w_1200_h_630.jpg",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_2ddd57713792429d87874b98644ad7d1.png",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2024/2/82_78f5316e47d346a0a65d87db178e925e_t_w_1440_h_900.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/agents/2022/8/82_ee39204fb689406eb4a9c6a5eb00805c_t_w_360_h_240.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2024/2/82_d4c25171d6d141a895834b2fa9f547d1_t_w_640_h_480.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_7f8ccebe079c4a75a5c0b2f11a13102b_t_w_216_h_120.avif",
+          "file": ""
+        }
+      ]
+    },
+    {
+      "id": "1330962",
+      "url": "https://www.dpgprop.co.za/results/residential/for-sale/thohoyandou/thohoyandou/apartment-block/1330962/",
+      "title": "22 Bedroom Apartment Block For Sale in Thohoyandou | Dormehl Phalane Property Group",
+      "htmlFile": "pages/1330962.html",
+      "images": [
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/residential/2024/3/82_0650bb5ed16e4855a6325fec0a277982_t_c_w_1200_h_630.jpg",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_2ddd57713792429d87874b98644ad7d1.png",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/residential/2024/3/82_0650bb5ed16e4855a6325fec0a277982_t_w_1440_h_900.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/agents/2022/8/82_ee39204fb689406eb4a9c6a5eb00805c_t_w_360_h_240.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/undefined/2024/6/82_0db5bd00b06941bc9b9df6534204eec3_t_w_360_h_240.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2024/3/82_9b6a13a72e3947c5881c2e91c40eef07_t_w_640_h_480.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_7f8ccebe079c4a75a5c0b2f11a13102b_t_w_216_h_120.avif",
+          "file": ""
+        }
+      ]
+    },
+    {
+      "id": "3585063",
+      "url": "https://www.dpgprop.co.za/results/residential/for-sale/thohoyandou/sibasa/house/3585063/",
+      "title": "5 Bedroom House For Sale in Sibasa | Dormehl Phalane Property Group",
+      "htmlFile": "pages/3585063.html",
+      "images": [
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/residential/2026/12/82_bc76294cee43483cae3909a00cfdade6_t_c_w_1200_h_630.jpg",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_2ddd57713792429d87874b98644ad7d1.png",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/residential/2026/12/82_bc76294cee43483cae3909a00cfdade6_t_w_1440_h_900.avif",
           "file": ""
         },
         {
@@ -33,7 +173,7 @@
           "file": ""
         },
         {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2025/6/82_1fa52a1fc4fd460a92cb29c9a4000773_t_w_640_h_480.avif",
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2026/12/82_b2ed8b7c9f4a46c4b4d69577b7bf5352_t_w_640_h_480.avif",
           "file": ""
         },
         {
@@ -43,13 +183,13 @@
       ]
     },
     {
-      "id": "70906",
-      "url": "https://www.dpgprop.co.za/results/mixed-use/for-sale/musina/musina-rural/farm/70906/",
-      "title": "Farm For Sale in Musina Rural | Dormehl Phalane Property Group",
-      "htmlFile": "pages/70906.html",
+      "id": "524870",
+      "url": "https://www.dpgprop.co.za/results/residential/for-sale/polokwane/serala-view/house/524870/",
+      "title": "5 Bedroom House For Sale in Serala View | Dormehl Phalane Property Group",
+      "htmlFile": "pages/524870.html",
       "images": [
         {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2022/10/82_4e430822b5d144f8ba7fa3b73a317346_t_c_w_1200_h_630.jpg",
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/residential/2022/9/82_d0ba7076d3a844f3992fa794eeca29ce_t_c_w_1200_h_630.jpg",
           "file": ""
         },
         {
@@ -57,35 +197,7 @@
           "file": ""
         },
         {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2022/10/82_4e430822b5d144f8ba7fa3b73a317346_t_w_1440_h_900.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/agents/2022/8/82_ee39204fb689406eb4a9c6a5eb00805c_t_w_360_h_240.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_7f8ccebe079c4a75a5c0b2f11a13102b_t_w_216_h_120.avif",
-          "file": ""
-        }
-      ]
-    },
-    {
-      "id": "480945",
-      "url": "https://www.dpgprop.co.za/results/agricultural/for-sale/polokwane/tweefontein-ah/vacant-land/480945/",
-      "title": "222,600m² Vacant Land For Sale in Tweefontein AH | Dormehl Phalane Property Group",
-      "htmlFile": "pages/480945.html",
-      "images": [
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2025/6/82_0af0c62385fc443f9544847d908183b4_t_c_w_1200_h_630.jpg",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_2ddd57713792429d87874b98644ad7d1.png",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2025/6/82_0af0c62385fc443f9544847d908183b4_t_w_1440_h_900.avif",
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/residential/2022/9/82_d0ba7076d3a844f3992fa794eeca29ce_t_w_1440_h_900.avif",
           "file": ""
         },
         {
@@ -97,7 +209,7 @@
           "file": ""
         },
         {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2025/6/82_bfa6880020be444c8051b72187369a4b_t_w_640_h_480.avif",
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2025/1/82_047d5f0c464142d8a44be69a85fd00a3_t_w_640_h_480.avif",
           "file": ""
         },
         {
@@ -107,13 +219,13 @@
       ]
     },
     {
-      "id": "157304",
-      "url": "https://www.dpgprop.co.za/results/retail/for-sale/polokwane/polokwane-central/retail/157304/",
-      "title": "1,000m² Retail For Sale in Polokwane Central | Dormehl Phalane Property Group",
-      "htmlFile": "pages/157304.html",
+      "id": "375041",
+      "url": "https://www.dpgprop.co.za/results/mixed-use/for-sale/polokwane/myngenoegen-ah/smallholding/375041/",
+      "title": "4.60Ha Smallholding For Sale in Myngenoegen AH | Dormehl Phalane Property Group",
+      "htmlFile": "pages/375041.html",
       "images": [
         {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2023/10/82_197005ec88e14332953af2517bbed380_t_c_w_1200_h_630.jpg",
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2025/2/82_ce7f0f19ef664e04aa05d1cd61d10dd0_t_c_w_1200_h_630.jpg",
           "file": ""
         },
         {
@@ -121,75 +233,7 @@
           "file": ""
         },
         {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2023/10/82_197005ec88e14332953af2517bbed380_t_w_1440_h_900.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/undefined/2024/4/82_213002d9e39941789719980d06792922_t_w_360_h_240.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/agents/2022/8/82_ee39204fb689406eb4a9c6a5eb00805c_t_w_360_h_240.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2023/10/82_b8d8b408bcdb48ab8416c2d1c2f66595_t_w_640_h_480.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_7f8ccebe079c4a75a5c0b2f11a13102b_t_w_216_h_120.avif",
-          "file": ""
-        }
-      ]
-    },
-    {
-      "id": "144082",
-      "url": "https://www.dpgprop.co.za/results/agricultural/for-sale/polokwane/mokgophong/farm/144082/",
-      "title": "520Ha Farm For Sale in Mokgophong | Dormehl Phalane Property Group",
-      "htmlFile": "pages/144082.html",
-      "images": [
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2023/7/82_78a9dbf66af947f5819ec0a824f70644_t_c_w_1200_h_630.jpg",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_2ddd57713792429d87874b98644ad7d1.png",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2023/7/82_78a9dbf66af947f5819ec0a824f70644_t_w_1440_h_900.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/agents/2022/8/82_ee39204fb689406eb4a9c6a5eb00805c_t_w_360_h_240.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2023/7/82_dcbc01d1fb8a4bd88301ea8fbc633dea_t_w_640_h_480.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_7f8ccebe079c4a75a5c0b2f11a13102b_t_w_216_h_120.avif",
-          "file": ""
-        }
-      ]
-    },
-    {
-      "id": "488572",
-      "url": "https://www.dpgprop.co.za/results/agricultural/for-sale/louis-trichardt/levubu/farm/488572/",
-      "title": "742,854m² Farm For Sale in Levubu | Dormehl Phalane Property Group",
-      "htmlFile": "pages/488572.html",
-      "images": [
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2025/6/82_eb5ddd32ab074d428688dd46b145c493_t_c_w_1200_h_630.jpg",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_2ddd57713792429d87874b98644ad7d1.png",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2025/6/82_eb5ddd32ab074d428688dd46b145c493_t_w_1440_h_900.avif",
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2025/2/82_ce7f0f19ef664e04aa05d1cd61d10dd0_t_w_1440_h_900.avif",
           "file": ""
         },
         {
@@ -201,7 +245,11 @@
           "file": ""
         },
         {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2025/6/82_1534583d8c4d4453bfdcc814a3ceb8b4_t_w_640_h_480.avif",
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/agents/2022/8/82_5ebeda0a733b45578900aa53c6c070ee_t_w_360_h_240.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2025/1/82_c40ebfac76664ce2b4150b43813e66c2_t_w_640_h_480.avif",
           "file": ""
         },
         {
@@ -211,13 +259,13 @@
       ]
     },
     {
-      "id": "682312",
-      "url": "https://www.dpgprop.co.za/results/mixed-use/for-sale/polokwane/annadale/place-of-worship/682312/",
-      "title": "5,711m² Place of Worship For Sale in Annadale | Dormehl Phalane Property Group",
-      "htmlFile": "pages/682312.html",
+      "id": "1727640",
+      "url": "https://www.dpgprop.co.za/results/residential/for-sale/polokwane/bendor/house/1727640/",
+      "title": "4 Bedroom House For Sale in Bendor | Dormehl Phalane Property Group",
+      "htmlFile": "pages/1727640.html",
       "images": [
         {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2026/4/82_5cc5227c9aa744e48363248d0635ba76_t_c_w_1200_h_630.jpg",
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/residential/2024/8/82_7ff74aec3a23413db5a90a3753870295_t_c_w_1200_h_630.jpg",
           "file": ""
         },
         {
@@ -225,175 +273,7 @@
           "file": ""
         },
         {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2026/4/82_5cc5227c9aa744e48363248d0635ba76_t_w_1440_h_900.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/undefined/2024/4/82_213002d9e39941789719980d06792922_t_w_360_h_240.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/agents/2022/8/82_ee39204fb689406eb4a9c6a5eb00805c_t_w_360_h_240.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2026/4/82_e1fb235ee8ff493c88bbf68d88da3981_t_w_640_h_480.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_7f8ccebe079c4a75a5c0b2f11a13102b_t_w_216_h_120.avif",
-          "file": ""
-        }
-      ]
-    },
-    {
-      "id": "157087",
-      "url": "https://www.dpgprop.co.za/results/mixed-use/for-sale/polokwane/polokwane-central/apartment-block/157087/",
-      "title": "583m² Apartment Block For Sale in Polokwane Central | Dormehl Phalane Property Group",
-      "htmlFile": "pages/157087.html",
-      "images": [
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2023/9/82_2b13c7b455be48a193a6c24853fecfa4_t_c_w_1200_h_630.jpg",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_2ddd57713792429d87874b98644ad7d1.png",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2023/9/82_2b13c7b455be48a193a6c24853fecfa4_t_w_1440_h_900.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/undefined/2024/4/82_213002d9e39941789719980d06792922_t_w_360_h_240.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/agents/2022/8/82_ee39204fb689406eb4a9c6a5eb00805c_t_w_360_h_240.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2023/9/82_cbfd0bfc8e054dc19c2c7520598ec78d_t_w_640_h_480.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_7f8ccebe079c4a75a5c0b2f11a13102b_t_w_216_h_120.avif",
-          "file": ""
-        }
-      ]
-    },
-    {
-      "id": "125872",
-      "url": "https://www.dpgprop.co.za/results/mixed-use/for-sale/louis-trichardt/levubu/bed-breakfast/125872/",
-      "title": "2,145m² Bed & Breakfast For Sale in Levubu | Dormehl Phalane Property Group",
-      "htmlFile": "pages/125872.html",
-      "images": [
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2023/6/82_a140251fbe2441c9b8c4fd996171d9ee_t_c_w_1200_h_630.jpg",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_2ddd57713792429d87874b98644ad7d1.png",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2023/6/82_a140251fbe2441c9b8c4fd996171d9ee_t_w_1440_h_900.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/agents/2022/8/82_ee39204fb689406eb4a9c6a5eb00805c_t_w_360_h_240.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2023/6/82_ad915b89000f4b8194fd2d1b9bc765e8_t_w_640_h_480.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_7f8ccebe079c4a75a5c0b2f11a13102b_t_w_216_h_120.avif",
-          "file": ""
-        }
-      ]
-    },
-    {
-      "id": "158887",
-      "url": "https://www.dpgprop.co.za/results/commercial/for-sale/polokwane/bendor/office/158887/",
-      "title": "723m² Office For Sale in Bendor | Dormehl Phalane Property Group",
-      "htmlFile": "pages/158887.html",
-      "images": [
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2023/10/82_0e5cc78abbc249c78dda1b9a911599dc_t_c_w_1200_h_630.jpg",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_2ddd57713792429d87874b98644ad7d1.png",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2023/10/82_0e5cc78abbc249c78dda1b9a911599dc_t_w_1440_h_900.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/agents/2022/8/82_ee39204fb689406eb4a9c6a5eb00805c_t_w_360_h_240.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2023/10/82_70b309330a9f4cd1a178ba080e56d292_t_w_640_h_480.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_7f8ccebe079c4a75a5c0b2f11a13102b_t_w_216_h_120.avif",
-          "file": ""
-        }
-      ]
-    },
-    {
-      "id": "71087",
-      "url": "https://www.dpgprop.co.za/results/commercial/for-sale/thohoyandou/thohoyandou/lodge/71087/",
-      "title": "800m² Lodge For Sale in Thohoyandou | Dormehl Phalane Property Group",
-      "htmlFile": "pages/71087.html",
-      "images": [
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2022/11/82_dbf7183482f14ebcbd12b90fb9f99a4c_t_c_w_1200_h_630.jpg",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_2ddd57713792429d87874b98644ad7d1.png",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2022/11/82_dbf7183482f14ebcbd12b90fb9f99a4c_t_w_1440_h_900.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/agents/2022/8/82_ee39204fb689406eb4a9c6a5eb00805c_t_w_360_h_240.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2022/11/82_6452ff95f37e4953a7a775974e8b1be3_t_w_640_h_480.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_7f8ccebe079c4a75a5c0b2f11a13102b_t_w_216_h_120.avif",
-          "file": ""
-        }
-      ]
-    },
-    {
-      "id": "143733",
-      "url": "https://www.dpgprop.co.za/results/commercial/for-sale/polokwane/annadale/retail/143733/",
-      "title": "948m² Retail For Sale in Annadale | Dormehl Phalane Property Group",
-      "htmlFile": "pages/143733.html",
-      "images": [
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2023/7/82_07d2456321214903b7d29ca3930104ab_t_c_w_1200_h_630.jpg",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_2ddd57713792429d87874b98644ad7d1.png",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2023/7/82_07d2456321214903b7d29ca3930104ab_t_w_1440_h_900.avif",
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/residential/2024/8/82_7ff74aec3a23413db5a90a3753870295_t_w_1440_h_900.avif",
           "file": ""
         },
         {
@@ -405,7 +285,7 @@
           "file": ""
         },
         {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2023/7/82_8e022f34e26d46e7ae5f9060bf2f77aa_t_w_640_h_480.avif",
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2024/8/82_ff133293f94042008075e497fb0bae9a_t_w_640_h_480.avif",
           "file": ""
         },
         {
@@ -415,13 +295,13 @@
       ]
     },
     {
-      "id": "58796",
-      "url": "https://www.dpgprop.co.za/results/commercial/for-sale/polokwane/tweefontein-ah/farm/58796/",
-      "title": "8,500Ha Farm For Sale in Tweefontein AH | Dormehl Phalane Property Group",
-      "htmlFile": "pages/58796.html",
+      "id": "374726",
+      "url": "https://www.dpgprop.co.za/results/agricultural/for-sale/polokwane/myngenoegen-ah/smallholding/374726/",
+      "title": "9.50Ha Smallholding For Sale in Myngenoegen AH | Dormehl Phalane Property Group",
+      "htmlFile": "pages/374726.html",
       "images": [
         {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2022/8/82_f778b747be1e4128bf1bb33b389e4fb9_t_c_w_1200_h_630.jpg",
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2025/1/82_faf6b82e2ec341429d44ea344a6a3233_t_c_w_1200_h_630.jpg",
           "file": ""
         },
         {
@@ -429,79 +309,7 @@
           "file": ""
         },
         {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2022/8/82_ec4664c969e0453aace2273be95404ef_t_w_320_h_240.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2022/8/82_ec4664c969e0453aace2273be95404ef_t_w_1376_h_774.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2022/8/82_f778b747be1e4128bf1bb33b389e4fb9_t_w_1440_h_900.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/agents/2022/8/82_ee39204fb689406eb4a9c6a5eb00805c_t_w_360_h_240.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2022/8/82_687aaef643fc41e6bc64fc965829d38e_t_w_640_h_480.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_7f8ccebe079c4a75a5c0b2f11a13102b_t_w_216_h_120.avif",
-          "file": ""
-        }
-      ]
-    },
-    {
-      "id": "193038",
-      "url": "https://www.dpgprop.co.za/results/agricultural/for-sale/polokwane/doornbult-ah/farm/193038/",
-      "title": "23.13Ha Farm For Sale in Doornbult AH | Dormehl Phalane Property Group",
-      "htmlFile": "pages/193038.html",
-      "images": [
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2023/11/82_93dd3fb244514017bb99c481b07fb0a4_t_c_w_1200_h_630.jpg",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_2ddd57713792429d87874b98644ad7d1.png",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2023/11/82_93dd3fb244514017bb99c481b07fb0a4_t_w_1440_h_900.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/agents/2022/8/82_ee39204fb689406eb4a9c6a5eb00805c_t_w_360_h_240.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2023/11/82_6ab4e0eb217a46bf8eab0f6682ac2c8a_t_w_640_h_480.avif",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_7f8ccebe079c4a75a5c0b2f11a13102b_t_w_216_h_120.avif",
-          "file": ""
-        }
-      ]
-    },
-    {
-      "id": "485725",
-      "url": "https://www.dpgprop.co.za/results/commercial/for-sale/louis-trichardt/louis-trichardt/vacant-land/485725/",
-      "title": "13,377m² Vacant Land For Sale in Louis Trichardt | Dormehl Phalane Property Group",
-      "htmlFile": "pages/485725.html",
-      "images": [
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2025/6/82_eef531c068ee466e80d9405545b0708e_t_c_w_1200_h_630.jpg",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_2ddd57713792429d87874b98644ad7d1.png",
-          "file": ""
-        },
-        {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2025/6/82_eef531c068ee466e80d9405545b0708e_t_w_1440_h_900.avif",
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2025/1/82_faf6b82e2ec341429d44ea344a6a3233_t_w_1440_h_900.avif",
           "file": ""
         },
         {
@@ -513,7 +321,11 @@
           "file": ""
         },
         {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2025/6/82_85f4c5aa11114f2f8a22937a8648ac1f_t_w_640_h_480.avif",
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/agents/2022/8/82_5ebeda0a733b45578900aa53c6c070ee_t_w_360_h_240.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2025/1/82_fd09f901b86f44669ce7c2045303d21a_t_w_640_h_480.avif",
           "file": ""
         },
         {
@@ -523,13 +335,13 @@
       ]
     },
     {
-      "id": "59313",
-      "url": "https://www.dpgprop.co.za/results/retail/for-sale/polokwane/polokwane-central/retail/59313/",
-      "title": "800m² Retail For Sale in Polokwane Central | Dormehl Phalane Property Group",
-      "htmlFile": "pages/59313.html",
+      "id": "64082",
+      "url": "https://www.dpgprop.co.za/results/mixed-use/for-sale/polokwane/polokwane-central/apartment-block/64082/",
+      "title": "986m² Apartment Block For Sale in Polokwane Central | Dormehl Phalane Property Group",
+      "htmlFile": "pages/64082.html",
       "images": [
         {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2022/9/82_643b5f4b4d494ab6afb4e96ff85e2ee4_t_c_w_1200_h_630.jpg",
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2022/10/82_309c211ac07e47d09193f4b2fb240e28_t_c_w_1200_h_630.jpg",
           "file": ""
         },
         {
@@ -537,7 +349,7 @@
           "file": ""
         },
         {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2022/9/82_643b5f4b4d494ab6afb4e96ff85e2ee4_t_w_1440_h_900.avif",
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2022/10/82_309c211ac07e47d09193f4b2fb240e28_t_w_1440_h_900.avif",
           "file": ""
         },
         {
@@ -545,7 +357,187 @@
           "file": ""
         },
         {
-          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2022/9/82_1bba0bd7f3fb453e99bc20cc4a79f82f_t_w_640_h_480.avif",
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2022/10/82_6c794f0b377b43439144287489f09e2a_t_w_640_h_480.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_7f8ccebe079c4a75a5c0b2f11a13102b_t_w_216_h_120.avif",
+          "file": ""
+        }
+      ]
+    },
+    {
+      "id": "3380963",
+      "url": "https://www.dpgprop.co.za/results/residential/for-sale/polokwane/palmietfontein-ah/smallholding/3380963/",
+      "title": "4.80Ha Smallholding For Sale in Palmietfontein AH | Dormehl Phalane Property Group",
+      "htmlFile": "pages/3380963.html",
+      "images": [
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/residential/2026/7/82_dabe0903fd5b40bba2d36ddb8882d7ad_t_c_w_1200_h_630.jpg",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_2ddd57713792429d87874b98644ad7d1.png",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/residential/2026/7/82_dabe0903fd5b40bba2d36ddb8882d7ad_t_w_1440_h_900.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/undefined/2024/4/82_213002d9e39941789719980d06792922_t_w_360_h_240.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/agents/2022/8/82_ee39204fb689406eb4a9c6a5eb00805c_t_w_360_h_240.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2026/7/82_3f1f592f377f4d93b0e0dce3090ee49d_t_w_640_h_480.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_7f8ccebe079c4a75a5c0b2f11a13102b_t_w_216_h_120.avif",
+          "file": ""
+        }
+      ]
+    },
+    {
+      "id": "606692",
+      "url": "https://www.dpgprop.co.za/results/mixed-use/for-sale/thohoyandou/thohoyandou/business/606692/",
+      "title": "1,218m² Business For Sale in Thohoyandou | Dormehl Phalane Property Group",
+      "htmlFile": "pages/606692.html",
+      "images": [
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2025/12/82_41137aa50feb4126ac5df00cbab87765_t_c_w_1200_h_630.jpg",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_2ddd57713792429d87874b98644ad7d1.png",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2025/12/82_41137aa50feb4126ac5df00cbab87765_t_w_1440_h_900.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/undefined/2024/4/82_213002d9e39941789719980d06792922_t_w_360_h_240.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/agents/2022/8/82_ee39204fb689406eb4a9c6a5eb00805c_t_w_360_h_240.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2025/12/82_57954e6fbe2d4eedb49182cc4bafc1bc_t_w_640_h_480.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_7f8ccebe079c4a75a5c0b2f11a13102b_t_w_216_h_120.avif",
+          "file": ""
+        }
+      ]
+    },
+    {
+      "id": "677315",
+      "url": "https://www.dpgprop.co.za/results/mixed-use/for-sale/thohoyandou/mangondi-b/vacant-land/677315/",
+      "title": "28Ha Vacant Land For Sale in Mangondi B | Dormehl Phalane Property Group",
+      "htmlFile": "pages/677315.html",
+      "images": [
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2026/3/82_837065261faf4c0cbcd31f0684099368_t_c_w_1200_h_630.jpg",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_2ddd57713792429d87874b98644ad7d1.png",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2026/3/82_837065261faf4c0cbcd31f0684099368_t_w_1440_h_900.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/agents/2022/8/82_ee39204fb689406eb4a9c6a5eb00805c_t_w_360_h_240.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/undefined/2024/4/82_213002d9e39941789719980d06792922_t_w_360_h_240.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2026/3/82_460aae4ab2de4feea45b39f5ac11f0b6_t_w_640_h_480.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_7f8ccebe079c4a75a5c0b2f11a13102b_t_w_216_h_120.avif",
+          "file": ""
+        }
+      ]
+    },
+    {
+      "id": "1731384",
+      "url": "https://www.dpgprop.co.za/results/residential/for-sale/polokwane/polokwane-rural/house/1731384/",
+      "title": "5 Bedroom House For Sale in Polokwane Rural | Dormehl Phalane Property Group",
+      "htmlFile": "pages/1731384.html",
+      "images": [
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/residential/2024/8/82_e7d34131bb924b99a89f5bb02bef69bb_t_c_w_1200_h_630.jpg",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_2ddd57713792429d87874b98644ad7d1.png",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/residential/2024/8/82_e7d34131bb924b99a89f5bb02bef69bb_t_w_1440_h_900.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/agents/2022/8/82_5ebeda0a733b45578900aa53c6c070ee_t_w_360_h_240.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/agents/2022/8/82_ee39204fb689406eb4a9c6a5eb00805c_t_w_360_h_240.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2024/8/82_a78e1b39137f434fae0b0be4399e2ab6_t_w_640_h_480.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_7f8ccebe079c4a75a5c0b2f11a13102b_t_w_216_h_120.avif",
+          "file": ""
+        }
+      ]
+    },
+    {
+      "id": "304786",
+      "url": "https://www.dpgprop.co.za/results/commercial/for-sale/thohoyandou/doveni/hotel/304786/",
+      "title": "21,000m² Hotel For Sale in Doveni | Dormehl Phalane Property Group",
+      "htmlFile": "pages/304786.html",
+      "images": [
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2024/8/82_81395bf30b234352b9a88ba426a92f16_t_c_w_1200_h_630.jpg",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/theme-settings/2025/4/82_2ddd57713792429d87874b98644ad7d1.png",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/commercial/2024/8/82_81395bf30b234352b9a88ba426a92f16_t_w_1440_h_900.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/undefined/2024/4/82_213002d9e39941789719980d06792922_t_w_360_h_240.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/agents/2022/8/82_ee39204fb689406eb4a9c6a5eb00805c_t_w_360_h_240.avif",
+          "file": ""
+        },
+        {
+          "url": "https://d21tw07c6rnmp0.cloudfront.net/media/uploads/82/maps/2024/8/82_37c46b54cc3b4dd5bb6b491e2427509e_t_w_640_h_480.avif",
           "file": ""
         },
         {
