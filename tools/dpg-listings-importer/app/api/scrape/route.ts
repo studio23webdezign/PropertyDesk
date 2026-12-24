@@ -262,7 +262,7 @@ export function parseDetail(html: string, url: string): Listing {
 
   // Keep DPG's separate Features / Sizes / Listing Info facts in the
   // description too; these are often outside the Overview tab.
-  const featureBlock = source.match(/\\bFeatures\\s+([\\s\\S]*?)(?:\\s+Location\\b|\\s+Finance\\b)/i)?.[1] || "";
+  const featureBlock = source.match(/\bFeatures\s+([\s\S]*?)(?:\s+Location\b|\s+Finance\b)/i)?.[1] || "";
   if (clean(featureBlock).length > 8) {
     const featureHtml = "<section class=\"dpg-source-features\"><h2>Features and listing information</h2><p>" + htmlEscape(clean(featureBlock)) + "</p></section>";
     if (!description.includes("dpg-source-features")) description += "\\n" + featureHtml;
